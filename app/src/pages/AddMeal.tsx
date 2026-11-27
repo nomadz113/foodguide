@@ -12,6 +12,7 @@ import { facts, type NutritionFacts } from '../core/nutrition/types';
 import type { Food, MealSlot, PortionTier } from '../core/db/types';
 import { guessSlot } from '../core/date';
 import { useAppData } from '../store/AppData';
+import { StateBlock } from '../ui/v3/StateBlock';
 
 interface Draft {
   key: string;
@@ -263,16 +264,11 @@ export function AddMealPage() {
                 </button>
               </>
             ) : (
-              <div className="empty">
-                没找到「{query}」。
-                <br />
-                <button
-                  style={{ marginTop: 10, color: 'var(--green)', fontSize: 13 }}
-                  onClick={() => setCreating(true)}
-                >
-                  手动新建这个食物
-                </button>
-              </div>
+              <StateBlock
+                kind="empty"
+                message={`没找到「${query}」。`}
+                cta={{ label: '手动新建这个食物', onClick: () => setCreating(true) }}
+              />
             )
           ) : (
             <>

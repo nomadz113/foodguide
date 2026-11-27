@@ -12,6 +12,9 @@ export interface CaptureFrameProps {
   title: string;
   state: CaptureState;
   children: ReactNode;
+  /** 覆盖右上角状态词；不传就用 state 的默认文案（Phase 0 行为不变）。
+      血压/体重是「拍屏幕」「选截图」，默认的「待拍照」并不贴切。 */
+  stateLabel?: string;
   className?: string;
 }
 
@@ -22,12 +25,12 @@ const STATE_TEXT: Readonly<Record<CaptureState, string>> = {
   error: '识别失败',
 };
 
-export function CaptureFrame({ title, state, children, className = '' }: CaptureFrameProps) {
+export function CaptureFrame({ title, state, children, stateLabel, className = '' }: CaptureFrameProps) {
   return (
     <section className={`v3-frame ${className}`.trim()} data-state={state}>
       <div className="v3-frame-head">
         <span className="v3-label">{title}</span>
-        <span className="v3-frame-state">{STATE_TEXT[state]}</span>
+        <span className="v3-frame-state">{stateLabel ?? STATE_TEXT[state]}</span>
       </div>
       <div className="v3-frame-body">{children}</div>
     </section>

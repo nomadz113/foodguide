@@ -13,6 +13,8 @@ import { dayKey, formatDayLabel } from '../core/date';
 import type { Food, MealItem, MealSlot, PortionTier } from '../core/db/types';
 import { MealMinerals } from '../ui/MealMinerals';
 import { useAppData } from '../store/AppData';
+import { PageHeader } from '../ui/v3/PageHeader';
+import { StateBlock } from '../ui/v3/StateBlock';
 
 const SLOTS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const TIERS: PortionTier[] = ['small', 'medium', 'large'];
@@ -54,11 +56,19 @@ export function MealEditPage() {
 
   const results = useMemo(() => (query && foods ? searchFoods(query, foods) : []), [query, foods]);
 
-  if (!meal) {
-    return <div className="main center">读取中…</div>;
-  }
-  if (!draft) {
-    return <div className="main center">读取中…</div>;
+  // 库里的餐先到、草稿随后建：两段都落在同一个加载骨架里，
+  // 保留 .hdr h1 与 .card 契约，不再是一行裸文字把整页顶下去。
+  if (!meal || !draft) {
+    return (
+      <>
+        <PageHeader title="编辑这一餐" meta="正在读取本机记录" />
+        <div className="main">
+          <div className="card">
+            <StateBlock kind="loading" />
+          </div>
+        </div>
+      </>
+    );
   }
 
   const patch = (items: MealItem[]) => setDraft((d) => (d ? { ...d, items } : d));
@@ -129,21 +139,19 @@ export function MealEditPage() {
 
   return (
     <>
-      <div className="hdr">
-        <div>
-          <h1>编辑这一餐</h1>
-          <div className="sub">
-            {SLOT_LABELS[draft.slot]} · {draft.items.length} 项 · 归属 {formatDayLabel(belongsTo)}
-          </div>
-        </div>
-        <button
-          className="pill ok"
-          disabled={saving || draft.items.length === 0}
-          onClick={() => void save()}
-        >
-          {saving ? '保存中…' : '保存'}
-        </button>
-      </div>
+      <PageHeader
+        title="编辑这一餐"
+        meta={`${SLOT_LABELS[draft.slot]} · ${draft.items.length} 项 · 归属 ${formatDayLabel(belongsTo)}`}
+        action={
+          <button
+            className="pill ok"
+            disabled={saving || draft.items.length === 0}
+            onClick={() => void save()}
+          >
+            {saving ? '保存中…' : '保存'}
+          </button>
+        }
+      />
 
       <div className="main">
         <div className="flabel">餐次</div>

@@ -13,6 +13,8 @@ import { dayKey, formatDayLabel } from '../core/date';
 import type { BpTimeSource } from '../core/db/types';
 import { useAppData } from '../store/AppData';
 import { NumInput } from '../ui/NumInput';
+import { CaptureFrame } from '../ui/v3/CaptureFrame';
+import { StateBlock } from '../ui/v3/StateBlock';
 
 /**
  * 从截图录入体重与体脂率。
@@ -188,6 +190,8 @@ export function ScaleCapturePage() {
   const kcalDelta = nextGoal ? nextGoal.kcal - goal.kcal : 0;
 
   async function save() {
+    // 防双击重复写入：一条读错的体重会重算 BMR → TDEE → 热量，重复落库更糟
+    if (saving) return;
     setSaveWarn(null);
     const r = checkScaleReading({ weight: weightKg, unit: 'kg', bodyFatPct });
     if (!r.ok) {
@@ -245,31 +249,16 @@ export function ScaleCapturePage() {
 
       <div className="main">
         {phase === 'idle' && (
-          <>
-            <div className="empty" style={{ paddingTop: 40 }}>
-              {lowKey ? (
-                <>
-                  还没填 API Key，识别功能不可用。
-                  <br />
-                  <button style={{ marginTop: 12, color: 'var(--green)' }} onClick={() => nav('/settings')}>
-                    去设置里填写
-                  </button>
-                </>
-              ) : (
-                <>
-                  选一张 Keep（或其它体脂秤 App）的体重截图，
-                  <br />
-                  我把体重、体脂率和测量时间都带上。
-                </>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <button
-                className="pill ok"
-                style={{ flex: 1, height: 46 }}
-                disabled={lowKey}
-                onClick={() => fileRef.current?.click()}
-              >
+          <CaptureFrame title="体重截图" state="idle" stateLabel="待选截图">
+            <StateBlock
+              kind={lowKey ? 'error' : 'empty'}
+              message={lowKey
+                ? '还没填 API Key，识别功能不可用。'
+                : '选一张 Keep（或其它体脂秤 App）的体重截图，我把体重、体脂率和测量时间都带上。'}
+              cta={lowKey ? { label: '去设置里填写', onClick: () => nav('/settings') } : undefined}
+            />
+            <div className="v3-capture-actions">
+              <button className="btn-primary-wide" disabled={lowKey} onClick={() => fileRef.current?.click()}>
                 从相册选截图
               </button>
             </div>
@@ -279,42 +268,30 @@ export function ScaleCapturePage() {
             <div className="hint" style={{ marginTop: 8, textAlign: 'center', lineHeight: 1.6 }}>
               识别要把图片发到阿里云百炼，截图里请避开昵称和头像
             </div>
-          </>
+          </CaptureFrame>
         )}
 
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPick} />
 
         {phase === 'reading' && (
-          <div className="card" style={{ marginTop: 12 }}>
-            <div className="row">
-              <b>正在读截图…</b>
-            </div>
-            <div className="hint" style={{ marginTop: 10, opacity: 0.7 }}>
-              同时也在查这张图的来源时间，用来归档
-            </div>
+          <div style={{ marginTop: 12 }}>
+            <StateBlock kind="loading" message="正在读截图…同时查这张图的来源时间，用来归档" />
           </div>
         )}
 
         {phase === 'error' && err && (
-          <>
-            <div className="alert error" style={{ marginTop: 12 }}>
-              {AI_ERROR_TEXT[err.code as keyof typeof AI_ERROR_TEXT] ?? err.text}
-              {err.code === 'no_key' && (
-                <>
-                  <br />
-                  <button style={{ marginTop: 8, color: 'var(--green)' }} onClick={() => nav('/settings')}>
-                    去设置里填写
-                  </button>
-                </>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
-              <button className="pill" style={{ flex: 1 }} onClick={() => setPhase('ready')}>
+          <CaptureFrame title="体重截图" state="error" className="v3-frame-inline">
+            <StateBlock
+              kind="error"
+              message={AI_ERROR_TEXT[err.code as keyof typeof AI_ERROR_TEXT] ?? err.text}
+              cta={err.code === 'no_key' ? { label: '去设置里填写', onClick: () => nav('/settings') } : undefined}
+            />
+            <div className="v3-capture-actions">
+              <button className="btn-ghost-wide" onClick={() => setPhase('ready')}>
                 自己填
               </button>
               <button
-                className="pill"
-                style={{ flex: 1 }}
+                className="btn-ghost-wide"
                 onClick={() => {
                   setPreview(null);
                   setErr(null);
@@ -330,7 +307,7 @@ export function ScaleCapturePage() {
             <div className="hint" style={{ marginTop: 10, textAlign: 'left', lineHeight: 1.6 }}>
               数字只能你自己对着截图填了。下面的表单已经打开，填完照样能保存。
             </div>
-          </>
+          </CaptureFrame>
         )}
 
         {(phase === 'ready' || phase === 'error') && (

@@ -1861,3 +1861,8 @@ html.ios-standalone .app { padding-top: env(safe-area-inset-top, 0px); }
 .v3-state-action button, .v3-row-action button { min-height: var(--tap-target); }
 .v3-row-action button { padding: 0 var(--sp-3); border: 1px solid var(--surface-hairline); border-radius: var(--radius-ctl); background: var(--action-quiet-bg); color: var(--action-quiet-fg); font-size: var(--fs-caption); }
 .v3-add-meal { min-height: var(--tap-target); }
+
+/* Phase 2 · 拍照链路：只追加 v3- 规则，不改上面任何一条既有声明 */
+.v3-capture-actions { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+.v3-capture-actions > button { min-height: var(--tap-target); margin-top: 0; }
+.v3-frame-inline { margin-top: var(--sp-3); }

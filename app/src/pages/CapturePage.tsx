@@ -19,6 +19,8 @@ import type { Food, MealSlot, MealItem, Settings } from '../core/db/types';
 import { useAppData } from '../store/AppData';
 import { probeCamera, type CameraStatus } from '../native/probe';
 import { IconChevron, IconExpand } from '../ui/icons';
+import { CaptureFrame } from '../ui/v3/CaptureFrame';
+import { StateBlock } from '../ui/v3/StateBlock';
 
 /** 识别结果 → 可编辑草稿 */
 interface CaptureItem {
@@ -269,6 +271,8 @@ export function CapturePage() {
   );
 
   async function save() {
+    // 防双击重复写入：按钮 disabled 之前可能连点两下，两次都进得来
+    if (saving) return;
     if (draft.length === 0) return;
     setSaving(true);
     try {
@@ -339,72 +343,61 @@ export function CapturePage() {
           <div className="capture-idle">
             {/* 这页是「记一笔」的总入口，不是只有拍照：
                 三条链路（餐 / 血压 / 体重截图）各有独立提示词、独立校验、独立确认卡，
-                合在这里的只是入口，下面三行按钮一按就各自跳进原来的页面。
+                合在这里的只是入口，下面几行按钮一按就各自跳进原来的页面。
                 主按钮仍是相机 —— 95% 的情况下用户点 FAB 是为了记这一顿饭，
                 不能让他在门口先做一道选择题。 */}
-            <div className="empty" style={{ paddingTop: 0 }}>
-              {lowKey ? (
-                <>
-                  还没填 API Key，识别功能不可用。
-                  <br />
-                  <button style={{ marginTop: 12, color: 'var(--green)', fontSize: 'var(--fs-body)' }} onClick={() => nav('/settings')}>
-                    去设置里填写
-                  </button>
-                </>
-              ) : (
-                <>
-                  拍一张这顿饭的照片，
-                  <br />
-                  我帮你算出吃了多少。
-                </>
-              )}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button className="btn-primary-wide" onClick={() => camRef.current?.click()}>
-                拍照记这一餐
-              </button>
-              <button className="btn-ghost-wide" style={{ marginTop: 0 }} onClick={() => fileRef.current?.click()}>
-                从相册选
-              </button>
-            </div>
-            {/* 系统里没有能调起的相机应用时，说明白，别让用户以为按钮坏了 */}
-            {camStatus && !camStatus.canCapture && (
-              <div className="hint" style={{ marginTop: 12, textAlign: 'left', lineHeight: 1.6 }}>
-                这台机器的系统里没有能被调起的相机应用（Android {camStatus.sdk}，
-                查到 {camStatus.cameraApps} 个）。点「拍照」只会打开相册，
-                请用「从相册选」或直接拍好再选。
+            <CaptureFrame title="这一餐" state="idle">
+              <StateBlock
+                kind={lowKey ? 'error' : 'empty'}
+                message={lowKey
+                  ? '还没填 API Key，识别功能不可用。'
+                  : '拍一张这顿饭的照片，我帮你算出吃了多少。'}
+                cta={lowKey ? { label: '去设置里填写', onClick: () => nav('/settings') } : undefined}
+              />
+              <div className="v3-capture-actions">
+                <button className="btn-primary-wide" onClick={() => camRef.current?.click()}>
+                  拍照记这一餐
+                </button>
+                <button className="btn-ghost-wide" onClick={() => fileRef.current?.click()}>
+                  从相册选
+                </button>
+                <button className="btn-ghost-wide" onClick={() => nav('/add')}>
+                  直接搜食物记一餐
+                </button>
               </div>
-            )}
+              {/* 系统里没有能调起的相机应用时，说明白，别让用户以为按钮坏了 */}
+              {camStatus && !camStatus.canCapture && (
+                <div className="hint" style={{ marginTop: 12, textAlign: 'left', lineHeight: 1.6 }}>
+                  这台机器的系统里没有能被调起的相机应用（Android {camStatus.sdk}，
+                  查到 {camStatus.cameraApps} 个）。点「拍照」只会打开相册，
+                  请用「从相册选」或直接拍好再选。
+                </div>
+              )}
 
-            {/* 身体数据的两条入口。带上 from:'hub'，那两页存完回首页而不是回统计/档案 ——
-                从这里进来的用户在「记今天」，不是去「看统计」。 */}
-            <div className="hint" style={{ marginTop: 18 }}>或者记一项身体数据</div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <button
-                className="btn-ghost-wide"
-                style={{ marginTop: 0, flex: 1, minWidth: 0 }}
-                onClick={() => nav('/bp/capture', { state: { from: 'hub' } })}
-              >
-                血压计屏幕
-              </button>
-              <button
-                className="btn-ghost-wide"
-                style={{ marginTop: 0, flex: 1, minWidth: 0 }}
-                onClick={() => nav('/scale', { state: { from: 'hub' } })}
-              >
-                体脂秤截图
-              </button>
-            </div>
+              {/* 身体数据的两条入口。带上 from:'hub'，那两页存完回首页而不是回统计/档案 ——
+                  从这里进来的用户在「记今天」，不是去「看统计」。 */}
+              <div className="hint" style={{ marginTop: 18 }}>或者记一项身体数据</div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+                <button
+                  className="btn-ghost-wide"
+                  style={{ marginTop: 0, flex: 1, minWidth: 0 }}
+                  onClick={() => nav('/bp/capture', { state: { from: 'hub' } })}
+                >
+                  血压计屏幕
+                </button>
+                <button
+                  className="btn-ghost-wide"
+                  style={{ marginTop: 0, flex: 1, minWidth: 0 }}
+                  onClick={() => nav('/scale', { state: { from: 'hub' } })}
+                >
+                  体脂秤截图
+                </button>
+              </div>
 
-            <div className="hint" style={{ marginTop: 16 }}>
-              放个筷子、易拉罐做参照，份量会更准
-            </div>
-            <div className="hint" style={{ marginTop: 8 }}>
-              不想拍照？
-              <button style={{ color: 'var(--green)', marginLeft: 4, fontSize: 'var(--fs-caption)' }} onClick={() => nav('/add')}>
-                直接搜食物记一餐
-              </button>
-            </div>
+              <div className="hint" style={{ marginTop: 16 }}>
+                放个筷子、易拉罐做参照，份量会更准
+              </div>
+            </CaptureFrame>
           </div>
         )}
 
@@ -415,7 +408,7 @@ export function CapturePage() {
         {preview && phase !== 'done' && <img className="shot" src={preview} alt="这一餐" />}
 
         {phase === 'recognising' && (
-          <div className="card" style={{ marginTop: 12 }}>
+          <CaptureFrame title="这一餐" state="recognising" className="v3-frame-inline">
             <div className="row">
               <b>{status}</b>
               <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--mute)' }}>已识别 {live.length} 项</span>
@@ -435,39 +428,30 @@ export function CapturePage() {
             <div className="hint" style={{ marginTop: 12, opacity: 0.7 }}>
               逐项返回，不用等全部算完…
             </div>
-          </div>
-        )}
-
-        {/* 中止：原来只能按顶部「取消」退页，而上一步的识别结果会一起丢掉。
-            用户想的是「这张图不行」，不是「算了不记了」。 */}
-        {phase === 'recognising' && (
-          <button className="btn-ghost-wide" style={{ marginTop: 10 }} onClick={onAbort}>
-            中止识别
-          </button>
+            {/* 中止：原来只能按顶部「取消」退页，而上一步的识别结果会一起丢掉。
+                用户想的是「这张图不行」，不是「算了不记了」。 */}
+            <button className="btn-ghost-wide" style={{ marginTop: 12 }} onClick={onAbort}>
+              中止识别
+            </button>
+          </CaptureFrame>
         )}
 
         {phase === 'error' && err && (
-          <>
-            <div className="alert error" style={{ marginTop: 12 }}>
-              {AI_ERROR_TEXT[err.code as keyof typeof AI_ERROR_TEXT] ?? err.text}
-              {err.code === 'no_key' && (
-                <>
-                  <br />
-                  <button style={{ marginTop: 8, color: 'var(--green)', fontSize: 'var(--fs-caption)' }} onClick={() => nav('/settings')}>
-                    去设置里填写
-                  </button>
-                </>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
-              <button className="btn-ghost-wide" style={{ marginTop: 0, flex: 1 }} onClick={() => photo && void recognise(photo)}>
+          <CaptureFrame title="这一餐" state="error" className="v3-frame-inline">
+            <StateBlock
+              kind="error"
+              message={AI_ERROR_TEXT[err.code as keyof typeof AI_ERROR_TEXT] ?? err.text}
+              cta={err.code === 'no_key' ? { label: '去设置里填写', onClick: () => nav('/settings') } : undefined}
+            />
+            <div className="v3-capture-actions">
+              <button className="btn-ghost-wide" onClick={() => photo && void recognise(photo)}>
                 重试
               </button>
-              <button className="btn-ghost-wide" style={{ marginTop: 0, flex: 1 }} onClick={onRetake}>
+              <button className="btn-ghost-wide" onClick={onRetake}>
                 重新拍
               </button>
             </div>
-          </>
+          </CaptureFrame>
         )}
 
         {phase === 'done' && (

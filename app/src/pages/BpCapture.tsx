@@ -15,6 +15,8 @@ import { useAppData } from '../store/AppData';
 import { NumInput } from '../ui/NumInput';
 import { TONE_VAR } from '../ui/bpTone';
 import { probeCamera, type CameraStatus } from '../native/probe';
+import { CaptureFrame } from '../ui/v3/CaptureFrame';
+import { StateBlock } from '../ui/v3/StateBlock';
 
 /**
  * 血压录入 —— 「确认卡」是整个功能的安全闸门。
@@ -205,6 +207,8 @@ export function BpCapturePage({ manual = false }: { manual?: boolean } = {}) {
   const crossDay = willArchiveAs !== today;
 
   async function save() {
+    // 防双击重复写入：读数是上限型指标，重复落库会直接污染趋势
+    if (saving) return;
     setSaveWarn(null);
     const r = checkReading({ systolic: sys, diastolic: dia, pulse, unit: 'mmHg' });
     if (!r.ok) {
@@ -268,40 +272,27 @@ export function BpCapturePage({ manual = false }: { manual?: boolean } = {}) {
 
       <div className="main">
         {phase === 'idle' && (
-          <>
-            <div className="empty" style={{ paddingTop: 40 }}>
-              {lowKey ? (
-                <>
-                  还没填 API Key，识别功能不可用。
-                  <br />
-                  <button style={{ marginTop: 12, color: 'var(--green)' }} onClick={() => nav('/settings')}>
-                    去设置里填写
-                  </button>
-                </>
-              ) : (
-                <>
-                  拍一张血压计的屏幕，
-                  <br />
-                  我把读数、时间和来源都带上。
-                </>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <button
-                className="pill ok"
-                style={{ flex: 1, height: 46 }}
-                disabled={lowKey}
-                onClick={() => camRef.current?.click()}
-              >
+          <CaptureFrame title="血压读数" state="idle" stateLabel="待拍屏">
+            <StateBlock
+              kind={lowKey ? 'error' : 'empty'}
+              message={lowKey
+                ? '还没填 API Key，识别功能不可用。'
+                : '拍一张血压计的屏幕，我把读数、时间和来源都带上。'}
+              cta={lowKey ? { label: '去设置里填写', onClick: () => nav('/settings') } : undefined}
+            />
+            <div className="v3-capture-actions">
+              <button className="btn-primary-wide" disabled={lowKey} onClick={() => camRef.current?.click()}>
                 拍照
               </button>
-              <button
-                className="pill"
-                style={{ flex: 1, height: 46 }}
-                disabled={lowKey}
-                onClick={() => fileRef.current?.click()}
-              >
+              <button className="btn-ghost-wide" disabled={lowKey} onClick={() => fileRef.current?.click()}>
                 从相册选
+              </button>
+              {/* 带着 from:hub 一起走：从「记一笔」进来又改成手填，存完仍该回首页 */}
+              <button
+                className="btn-ghost-wide"
+                onClick={() => nav('/bp/manual', fromHub ? { state: { from: 'hub' } } : undefined)}
+              >
+                手动输入
               </button>
             </div>
             {camStatus && !camStatus.canCapture && (
@@ -313,53 +304,31 @@ export function BpCapturePage({ manual = false }: { manual?: boolean } = {}) {
             <div className="hint" style={{ marginTop: 14, textAlign: 'center' }}>
               屏幕上的数字会被逐个核一遍，保存前你可以改任何一个
             </div>
-            <div className="hint" style={{ marginTop: 10, textAlign: 'center' }}>
-              不想拍照？
-              {/* 带着 from:hub 一起走：从「记一笔」进来又改成手填，存完仍该回首页 */}
-              <button
-                style={{ color: 'var(--green)', marginLeft: 2 }}
-                onClick={() => nav('/bp/manual', fromHub ? { state: { from: 'hub' } } : undefined)}
-              >
-                手动输入
-              </button>
-            </div>
-          </>
+          </CaptureFrame>
         )}
 
         <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={onPick} />
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPick} />
 
         {phase === 'reading' && (
-          <div className="card" style={{ marginTop: 12 }}>
-            <div className="row">
-              <b>正在读屏幕…</b>
-            </div>
-            <div className="hint" style={{ marginTop: 10, opacity: 0.7 }}>
-              同时也在查照片的拍摄时间，用来归档
-            </div>
+          <div style={{ marginTop: 12 }}>
+            <StateBlock kind="loading" message="正在读屏幕…同时查照片的拍摄时间，用来归档" />
           </div>
         )}
 
         {phase === 'error' && err && (
-          <>
-            <div className="alert error" style={{ marginTop: 12 }}>
-              {AI_ERROR_TEXT[err.code as keyof typeof AI_ERROR_TEXT] ?? err.text}
-              {err.code === 'no_key' && (
-                <>
-                  <br />
-                  <button style={{ marginTop: 8, color: 'var(--green)' }} onClick={() => nav('/settings')}>
-                    去设置里填写
-                  </button>
-                </>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
-              <button className="pill" style={{ flex: 1 }} onClick={() => setPhase('ready')}>
+          <CaptureFrame title="血压读数" state="error" className="v3-frame-inline">
+            <StateBlock
+              kind="error"
+              message={AI_ERROR_TEXT[err.code as keyof typeof AI_ERROR_TEXT] ?? err.text}
+              cta={err.code === 'no_key' ? { label: '去设置里填写', onClick: () => nav('/settings') } : undefined}
+            />
+            <div className="v3-capture-actions">
+              <button className="btn-ghost-wide" onClick={() => setPhase('ready')}>
                 自己填
               </button>
               <button
-                className="pill"
-                style={{ flex: 1 }}
+                className="btn-ghost-wide"
                 onClick={() => {
                   setPreview(null);
                   setErr(null);
@@ -375,7 +344,7 @@ export function BpCapturePage({ manual = false }: { manual?: boolean } = {}) {
             <div className="hint" style={{ marginTop: 10, textAlign: 'left', lineHeight: 1.6 }}>
               读数只能你自己对着屏幕填了。下面的表单已经打开，填完照样能保存。
             </div>
-          </>
+          </CaptureFrame>
         )}
 
         {(phase === 'ready' || phase === 'error') && (
