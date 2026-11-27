@@ -1872,3 +1872,8 @@ html.ios-standalone .app { padding-top: env(safe-area-inset-top, 0px); }
 
 /* Phase 4 · 助手页：气泡区 padding-bottom 只有 4px，错误块需要自己的上边距 */
 .v3-chat-err { margin-top: var(--sp-2); }
+
+/* Phase 4 · 折叠按钮命中区收口。`.fold.plain > button`（0,2,1，第 1011 行）会盖掉
+   Phase 1 的 `.v3-fold > .v3-fold-trigger`（0,2,0），所以 plain 折叠一直是 44px，
+   而 V3 的命中区契约是 --tap-target:48px。这里用 0,3,0 补一条，不改既有规则。 */
+.v3-fold.plain > .v3-fold-trigger { min-height: var(--tap-target); }
