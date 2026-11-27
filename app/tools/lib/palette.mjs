@@ -188,6 +188,28 @@ export const PAIRS = [
   // 卡片底色与页底的色差：分层由「描边 + 阴影 + 三层明度阶梯」共同承担，
   // 单看色差会误判（V2 的奶油纸本来就靠 1px 暖边和极浅阴影"浮起来"）。
   ['--card', ['--bg'], 'info', '卡片与页底的色差（还有描边与阴影兜底）'],
+
+  /* ── V3 语义别名判据（12 组，深浅两套各跑一遍） ──────────────────
+     一条物理色值都没改：新别名全部是 var() 引用，check() 顺着 VARS 解析到
+     字面量，量到的仍是同一套颜色。这里只是给新名字补上「同口径」的断言，
+     免得 Phase 1 换映射时静默掉出判据表。
+
+     档位沿用别名所映射到的那条既有判据（都是 text）；唯独发丝分隔线按
+     info 档：它是纯装饰的 1px 线，不承载状态，WCAG 1.4.3 明确豁免，
+     只报不判即可 —— 为 1.2:1 加一条 EXEMPT 反而会掩盖「这层其实不存在」。
+     估算徽标画在抬起的卡片上，所以底色链额外叠一层 --surface-raised。 */
+  ['--action-primary-fg', ['--action-primary-bg'], 'text', 'V3 主按钮文字（on-accent / btn-bg）'],
+  ['--action-quiet-fg', ['--action-quiet-bg'], 'text', 'V3 次级按钮文字（dim / card2）'],
+  ['--status-unknown', ['--surface-inset'], 'text', 'V3 未知值「—」（na-off / card2）'],
+  ['--status-estimate', ['--status-estimate-bg', '--surface-raised'], 'text', 'V3 估算值（warn-fg / warn-bg 叠 card）'],
+  ['--status-ok-fg', ['--status-ok-bg'], 'text', 'V3 达标（ok-fg / ok-bg）'],
+  ['--status-bad-fg', ['--status-bad-bg'], 'text', 'V3 超限（bad-fg / bad-bg）'],
+  ['--status-warn-fg', ['--status-warn-bg'], 'text', 'V3 警示（warn-fg / warn-bg）'],
+  ['--status-info-fg', ['--status-info-bg'], 'text', 'V3 提示（info-fg / info-bg1）'],
+  ['--status-ai-fg', ['--status-ai-bg'], 'text', 'V3 AI 标记（ai-fg / ai-bg）'],
+  ['--status-under-fg', ['--status-under-bg'], 'text', 'V3 偏低（under-fg / under-bg）'],
+  ['--surface-hairline', ['--surface-raised'], 'info', 'V3 发丝分隔线（装饰，仅观察）'],
+  ['--fg', ['--surface-page'], 'text', 'V3 正文 · 页面底（fg / bg）'],
 ];
 
 export const THRESH = { text: 4.5, large: 3.0, ui: 3.0, info: 0 };
@@ -207,7 +229,7 @@ export const EXEMPT = new Map([
  * 按 PAIRS 逐条算一遍。
  * @param {string} themeName 仅用于回填，不参与计算
  * @param {Map<string,string>} vars 变量名 → 值（字面量或 var() 引用都支持）
- * @returns {Array<{note:string,fgName:string,ratio:number|null,need:number,ok:boolean,exempt?:boolean,missing?:string}>}
+ * @returns {Array<{note:string,fgName:string,tier:string,ratio:number|null,need:number,ok:boolean,exempt?:boolean,missing?:string}>}
  */
 export function check(themeName, vars) {
   const prev = VARS;
@@ -218,34 +240,40 @@ export function check(themeName, vars) {
     for (const next of bgChain.slice(1)) bg = over(parseColor(vars.get(next) ?? null), bg);
     let fg = parseColor(vars.get(fgName) ?? null);
     if (!fg || !bg) {
-      rows.push({ note, fgName, ratio: null, need: THRESH[tier], ok: false, missing: !fg ? fgName : bgChain[0] });
+      rows.push({ note, fgName, tier, ratio: null, need: THRESH[tier], ok: false, missing: !fg ? fgName : bgChain[0] });
       continue;
     }
     // 前景若半透明（如 --bar-fg 是 rgba 黑），先合成到底色上再算 —— 否则算的是错的
     fg = over(fg, bg);
     const r = ratio(fg, bg);
     const ok = r >= THRESH[tier];
-    rows.push({ note, fgName, ratio: r, need: THRESH[tier], ok, exempt: !ok && EXEMPT.has(fgName) });
+    rows.push({ note, fgName, tier, ratio: r, need: THRESH[tier], ok, exempt: !ok && EXEMPT.has(fgName) });
   }
   VARS = prev;
   return rows;
 }
 
-/** 打印式输出：返回不达标条数（调用方据此决定退出码） */
-export function printRows(out) {
+/**
+ * 打印式输出：返回不达标条数（调用方据此决定退出码）。
+ * @param {Record<string, Array>} out 主题名 → check() 的行
+ * @param {{tier?: boolean}} [opts] tier=true 时在每行末尾附档位，默认输出逐字不变
+ */
+export function printRows(out, opts = {}) {
   let bad = 0;
+  const showTier = opts.tier === true;
+  const suffix = (r) => (showTier ? `  [${r.tier}]` : '');
   for (const [theme, rows] of Object.entries(out)) {
     console.log(`\n=== ${theme === 'dark' ? '深色' : '浅色'} ===`);
     for (const r of rows) {
       if (r.ratio == null) {
         // 打印真正缺的那个（底色链上缺的可能不是 fgName 本身）
-        console.log(`  ?  ${r.note.padEnd(22)} ${r.missing ?? r.fgName} 未定义或不可解析`);
+        console.log(`  ?  ${r.note.padEnd(22)} ${r.missing ?? r.fgName} 未定义或不可解析${suffix(r)}`);
         bad++;
         continue;
       }
       if (!r.ok && !r.exempt) bad++;
       const flag = r.ok ? '  ' : r.exempt ? '◐ ' : '✗ ';
-      console.log(`  ${flag}${r.ratio.toFixed(2).padStart(5)}  (需 ${r.need})  ${r.note}`);
+      console.log(`  ${flag}${r.ratio.toFixed(2).padStart(5)}  (需 ${r.need})  ${r.note}${suffix(r)}`);
       if (r.exempt) console.log(`         └ 已豁免：${EXEMPT.get(r.fgName)}`);
     }
   }

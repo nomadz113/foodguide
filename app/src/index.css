@@ -165,6 +165,61 @@
   --fab-glow: 0 6px 18px rgba(147, 175, 81, 0.26);
 
   color-scheme: dark;
+
+  /* ── V3 语义别名（深色） ──
+     同一组名字在深浅两块各写一遍，值一律 var() 指向既有物理 token：
+     组件只认语义名，换主题时由物理 token 自己翻面，不新增任何颜色字面量，
+     也不改上面任何一条物理声明。Phase 0 只铺地基，页面在 Phase 1 才接入。 */
+  /* 表面与层次 */
+  --surface-page: var(--bg);
+  --surface-raised: var(--card);
+  --surface-inset: var(--card2);
+  --surface-sunken: var(--shot-bg);
+  --surface-hairline: var(--line-soft);
+  /* 抬升 */
+  --elev-flat: none;
+  --elev-raised: var(--elev-1);
+  --elev-overlay: var(--elev-2);
+  --elev-anchored: var(--elev-up);
+  /* 动作 */
+  --action-primary-bg: var(--btn-bg);
+  --action-primary-fg: var(--on-accent);
+  --action-on-press: var(--press);
+  --action-quiet-bg: var(--card2);
+  --action-quiet-fg: var(--dim);
+  --action-danger-fg: var(--bad-fg);
+  --action-focus: var(--focus-ring);
+  /* 状态三件套：前景 / 描边 / 底色 */
+  --status-ok-fg: var(--ok-fg);
+  --status-ok-line: var(--ok-line);
+  --status-ok-bg: var(--ok-bg);
+  --status-warn-fg: var(--warn-fg);
+  --status-warn-line: var(--warn-line);
+  --status-warn-bg: var(--warn-bg);
+  --status-bad-fg: var(--bad-fg);
+  --status-bad-line: var(--bad-line);
+  --status-bad-bg: var(--bad-bg);
+  --status-info-fg: var(--info-fg);
+  --status-info-line: var(--info-line);
+  --status-info-bg: var(--info-bg1);
+  --status-ai-fg: var(--ai-fg);
+  --status-ai-line: var(--ai-line);
+  --status-ai-bg: var(--ai-bg);
+  --status-under-fg: var(--under-fg);
+  /* 现有 --under-* 只有 fg / bg 两件，没有 line；借同色系既有物理 token --blue
+     作发丝描边，不新增色值、不改 --under-* 的物理值。 */
+  --status-under-line: var(--blue);
+  --status-under-bg: var(--under-bg);
+  --status-unknown: var(--na-off);
+  --status-estimate: var(--warn-fg);
+  --status-estimate-bg: var(--warn-bg);
+  /* 间距与命中区。既有 --tap-min:44px / --ctl-h:36px 保留不动。 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 16px;
+  --sp-4: 24px;
+  --tap-target: 48px;
+  --hit-expand: 6px;
 }
 
 /* 浅色不是「把深色提亮」，是同一个色相带上换灯：
@@ -268,6 +323,59 @@
   --fab-glow: 0 6px 16px rgba(68, 95, 31, 0.28);
 
   color-scheme: light;
+
+  /* ── V3 语义别名（浅色） ──
+     与深色块逐字同名同值：所有值都只是 var() 引用，落到本块被覆盖后的物理 token，
+     因此深浅两套的别名集合完全相等，且不需要为浅色单独挑色。 */
+  /* 表面与层次 */
+  --surface-page: var(--bg);
+  --surface-raised: var(--card);
+  --surface-inset: var(--card2);
+  --surface-sunken: var(--shot-bg);
+  --surface-hairline: var(--line-soft);
+  /* 抬升 */
+  --elev-flat: none;
+  --elev-raised: var(--elev-1);
+  --elev-overlay: var(--elev-2);
+  --elev-anchored: var(--elev-up);
+  /* 动作 */
+  --action-primary-bg: var(--btn-bg);
+  --action-primary-fg: var(--on-accent);
+  --action-on-press: var(--press);
+  --action-quiet-bg: var(--card2);
+  --action-quiet-fg: var(--dim);
+  --action-danger-fg: var(--bad-fg);
+  --action-focus: var(--focus-ring);
+  /* 状态三件套：前景 / 描边 / 底色 */
+  --status-ok-fg: var(--ok-fg);
+  --status-ok-line: var(--ok-line);
+  --status-ok-bg: var(--ok-bg);
+  --status-warn-fg: var(--warn-fg);
+  --status-warn-line: var(--warn-line);
+  --status-warn-bg: var(--warn-bg);
+  --status-bad-fg: var(--bad-fg);
+  --status-bad-line: var(--bad-line);
+  --status-bad-bg: var(--bad-bg);
+  --status-info-fg: var(--info-fg);
+  --status-info-line: var(--info-line);
+  --status-info-bg: var(--info-bg1);
+  --status-ai-fg: var(--ai-fg);
+  --status-ai-line: var(--ai-line);
+  --status-ai-bg: var(--ai-bg);
+  --status-under-fg: var(--under-fg);
+  /* 同深色块：--under-* 缺 line，借既有 --blue，不新增色值。 */
+  --status-under-line: var(--blue);
+  --status-under-bg: var(--under-bg);
+  --status-unknown: var(--na-off);
+  --status-estimate: var(--warn-fg);
+  --status-estimate-bg: var(--warn-bg);
+  /* 间距与命中区。既有 --tap-min:44px / --ctl-h:36px 保留不动。 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 16px;
+  --sp-4: 24px;
+  --tap-target: 48px;
+  --hit-expand: 6px;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-font-smoothing: antialiased; }
@@ -1580,3 +1688,154 @@ html.ios-standalone .app { padding-top: env(safe-area-inset-top, 0px); }
   border: 1px solid var(--line);
   box-shadow: none; cursor: not-allowed;
 }
+
+/* ── V3 语义原语 ── */
+
+/* Phase 0 的地基：只有结构类名加上两套 :root 里的语义别名，页面尚未接入。
+   三条纪律：一是颜色一律走 var()，不写第三处颜色字面量；二是不碰
+   .app / .main / .hdr / .card / .tabbar / .fold / .mgrid / .shot / .field
+   任何一条既有规则，只在既有类名之外另起 v3- 前缀；三是动效只有 :active
+   的 90ms 反馈，全局 prefers-reduced-motion 降级已经用 !important 关掉
+   全部 transition，这里不重复声明 @media，也不做转场、滚动或骨架位移动画。 */
+
+/* 通用文字件 */
+.v3-label { font-size: var(--fs-caption); color: var(--mute); }
+.v3-value { font-variant-numeric: tabular-nums; }
+
+/* 分组标题：一条发丝线，不套一层卡片 */
+.v3-group, .v3-section {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-1) var(--sp-2);
+  border-bottom: 1px solid var(--surface-hairline);
+}
+.v3-group > .v3-label { font-size: var(--fs-body); font-weight: var(--fw-emphasis); color: var(--fg); }
+.v3-hint { font-size: var(--fs-caption); color: var(--mute); }
+
+/* 数据行：左标签 / 右读数 / 最右动作，行间只用发丝线，减少嵌套卡片 */
+.v3-row {
+  display: flex; align-items: center; gap: var(--sp-2);
+  min-height: var(--tap-target); padding: var(--sp-2) var(--sp-1);
+  border-bottom: 1px solid var(--surface-hairline);
+  background: var(--surface-raised); color: var(--fg);
+}
+.v3-row:last-child { border-bottom: 0; }
+.v3-row:active { background: var(--surface-inset); transition: background-color 90ms; }
+.v3-row-label { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body); color: var(--dim); }
+.v3-row-value { flex: 0 0 auto; font-family: var(--font-num); font-size: var(--fs-title); }
+.v3-row-unit { margin-left: var(--sp-1); font-size: var(--fs-caption); color: var(--mute); }
+.v3-row-action { flex: 0 0 auto; margin-left: var(--sp-1); }
+
+/* 四格摘要：标签必须跟值一起出现，分母不省略 */
+.v3-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-1); }
+.v3-strip-item {
+  display: flex; flex-direction: column; gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-1);
+  border: 1px solid var(--surface-hairline); border-radius: var(--radius-inset);
+  background: var(--surface-raised); box-shadow: var(--elev-raised);
+}
+.v3-strip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-strip-value { font-family: var(--font-num); font-size: var(--fs-title); color: var(--fg); white-space: nowrap; }
+
+/* 行动条：依据 / 文案 / 可选 CTA。没有 cta 时按钮根本不渲染，右侧自动收起 */
+.v3-banner {
+  display: flex; align-items: center; gap: var(--sp-3);
+  min-height: var(--tap-target); padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--surface-hairline); border-radius: var(--radius-block);
+  background: var(--surface-inset); color: var(--fg); box-shadow: var(--elev-flat);
+}
+.v3-banner-copy { flex: 1 1 auto; min-width: 0; }
+.v3-banner-basis { display: block; }
+.v3-banner-text { margin-top: var(--sp-1); font-size: var(--fs-body); }
+.v3-banner-cta {
+  flex: 0 0 auto; min-height: var(--ctl-h);
+  padding: 0 calc(var(--sp-3) + var(--hit-expand));
+  border-radius: var(--radius-ctl);
+  background: var(--action-primary-bg); color: var(--action-primary-fg);
+  font-size: var(--fs-caption);
+}
+.v3-banner-cta:active { box-shadow: inset 0 0 0 999px var(--action-on-press); transition: box-shadow 90ms; }
+.v3-banner:focus-within { box-shadow: var(--action-focus); }
+.v3-banner[data-tone=warn] { background: var(--status-warn-bg); border-color: var(--status-warn-line); color: var(--status-warn-fg); }
+.v3-banner[data-tone=ok] { background: var(--status-ok-bg); border-color: var(--status-ok-line); color: var(--status-ok-fg); }
+
+/* 状态块：每种 kind 有自己的语义底色。disabled 只换前景，绝不整块降 opacity */
+.v3-state {
+  display: flex; align-items: center; gap: var(--sp-2);
+  min-height: var(--tap-target); padding: var(--sp-3);
+  border: 1px solid var(--surface-hairline); border-radius: var(--radius-block);
+  background: var(--surface-inset); color: var(--status-unknown);
+}
+.v3-state-icon {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  width: var(--sp-4); height: var(--sp-4); font-family: var(--font-num);
+}
+.v3-state-text { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body); }
+.v3-state-action { flex: 0 0 auto; display: flex; gap: var(--sp-2); }
+.v3-state-action button {
+  min-height: var(--ctl-h); padding: 0 var(--sp-3);
+  border: 1px solid var(--surface-hairline); border-radius: var(--radius-ctl);
+  background: var(--action-quiet-bg); color: var(--action-quiet-fg);
+  font-size: var(--fs-caption);
+}
+.v3-state-action button:active { box-shadow: inset 0 0 0 999px var(--action-on-press); transition: box-shadow 90ms; }
+.v3-state[data-kind=empty], .v3-state[data-kind=unknown], .v3-state[data-kind=insufficient] { background: var(--surface-inset); color: var(--status-unknown); border-color: var(--surface-hairline); }
+.v3-state[data-kind=loading] { background: var(--status-info-bg); color: var(--status-info-fg); border-color: var(--status-info-line); }
+.v3-state[data-kind=error] { background: var(--status-bad-bg); color: var(--status-bad-fg); border-color: var(--status-bad-line); }
+.v3-state[data-kind=offline] { background: var(--status-warn-bg); color: var(--status-warn-fg); border-color: var(--status-warn-line); }
+.v3-state[data-kind=estimate] { background: var(--status-estimate-bg); color: var(--status-estimate); border-color: var(--status-warn-line); }
+.v3-state[data-kind=disabled] { background: var(--surface-inset); color: var(--dis-fg); border-color: var(--surface-hairline); }
+
+/* 折叠：复用 .fold 的容器与按钮外观，只补 v3 修饰。显隐由 .open 的 CSS 控制，
+   children 始终挂载，展开不懒加载、不查库。箭头不用 .chev 以避开既有 180ms 过渡 */
+.v3-fold { background: var(--surface-raised); border-color: var(--surface-hairline); }
+.v3-fold-trigger { color: var(--fg); }
+.v3-fold-trigger:active { background: var(--surface-inset); transition: background-color 90ms; }
+.v3-fold-summary { font-size: var(--fs-body); font-weight: var(--fw-emphasis); }
+.v3-fold-chev { flex: 0 0 auto; color: var(--mute); }
+.v3-fold.open .v3-fold-chev { transform: rotate(180deg); }
+.v3-fold-body { display: none; }
+.v3-fold.open .v3-fold-body { display: block; }
+
+/* 餐次行：kcal 为 null 时读数是破折号、说明写未记录，绝不落成 0 */
+.v3-slot-row { display: flex; align-items: center; gap: var(--sp-2); }
+.v3-slot-badge {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: var(--radius-inset);
+  background: var(--surface-inset); color: var(--dim); font-size: var(--fs-caption);
+}
+.v3-slot-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.v3-slot-name { font-size: var(--fs-body); color: var(--fg); }
+.v3-slot-detail { font-size: var(--fs-caption); color: var(--mute); }
+.v3-slot-kcal { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.v3-slot-kcal .v3-value { font-family: var(--font-num); font-size: var(--fs-title); }
+.v3-slot-unit { font-size: var(--fs-caption); color: var(--mute); }
+.v3-slot-add {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  min-width: var(--tap-min); min-height: var(--tap-min);
+  border: 1px solid var(--status-ok-line); border-radius: var(--radius-ctl);
+  background: var(--status-ok-bg); color: var(--status-ok-fg);
+  font-size: var(--fs-title);
+}
+.v3-slot-add:active { box-shadow: inset 0 0 0 999px var(--action-on-press); transition: box-shadow 90ms; }
+
+/* 拍照外层骨架：只管标题、状态与内容槽，不复用也不改 .shot 的内层确认卡结构 */
+.v3-frame {
+  border: 1px solid var(--surface-hairline); border-radius: var(--radius-card);
+  background: var(--surface-sunken); box-shadow: var(--elev-overlay); overflow: hidden;
+}
+.v3-frame-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--surface-hairline);
+  background: var(--surface-raised);
+}
+.v3-frame-state { font-size: var(--fs-caption); color: var(--mute); }
+.v3-frame-body { padding: var(--sp-3); }
+.v3-frame[data-state=recognising] .v3-frame-state { color: var(--status-info-fg); }
+.v3-frame[data-state=done] .v3-frame-state { color: var(--status-ok-fg); }
+.v3-frame[data-state=error] .v3-frame-state { color: var(--status-bad-fg); }
+
+/* 页头：保留 .hdr / .hdr h1 契约，只加语义修饰 */
+.v3-page-header { border-bottom: 1px solid var(--surface-hairline); }
+.v3-page-header-meta { color: var(--mute); }
+.v3-page-header-action { flex: 0 0 auto; display: flex; align-items: center; }
+.v3-page-header-action:active { background: var(--surface-inset); transition: background-color 90ms; }

@@ -11,8 +11,8 @@
  * 两者都会查的就是「第二层底色」那类组合：--mute 画在 --card2 上、--ok-fg 画在
  * --ok-bg 上，肉眼看着还行，实际只有 3 点几比 1，小字直接糊掉。
  *
- * 用法：node tools/check-palette.mjs [--css src/index.css] [--json]
- * 退出码 1 = 有组合不达标。
+ * 用法：node tools/check-palette.mjs [--css src/index.css] [--json] [--tier]
+ * 退出码 1 = 有组合不达标。--tier 只在人类可读输出里附档位，不改变判据与退出码。
  */
 import { readPaletteFromCss, check, printRows } from './lib/palette.mjs';
 
@@ -23,6 +23,7 @@ const arg = (k, d) => {
 };
 const CSS_PATH = arg('--css', 'src/index.css');
 const AS_JSON = argv.includes('--json');
+const AS_TIER = argv.includes('--tier');
 
 const { dark, light } = readPaletteFromCss(CSS_PATH);
 
@@ -31,7 +32,8 @@ const out = { dark: check('dark', dark), light: check('light', light) };
 if (AS_JSON) {
   console.log(JSON.stringify(out, null, 2));
 } else {
-  const bad = printRows(out);
+  // 默认调用逐字不变；只有显式 --tier 才把档位传给 printRows
+  const bad = AS_TIER ? printRows(out, { tier: true }) : printRows(out);
   console.log(bad ? `\n不达标 ${bad} 处` : '\n全部通过');
   process.exit(bad ? 1 : 0);
 }
