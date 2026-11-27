@@ -24,6 +24,7 @@ const GATES = [
   ['ux-probe7.mjs', '::before 热区：达 44 且不重叠，间隙归属不变', true],
   ['ux-probe10.mjs', '骨架页头：与真实 .hdr 差 0，中性主体一屏不出滚动条', true],
   ['ux-probe11.mjs', '柱内数字三段判据：顶/底/隐藏，598 个组合无相交（验设计，非产品代码）', true],
+  ['ux-probe12.mjs', '折叠头行命中区：V3 折叠 48、旧式 44，两套契约互不覆盖', true],
 ];
 
 const run = (script) =>
