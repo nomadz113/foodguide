@@ -1839,3 +1839,25 @@ html.ios-standalone .app { padding-top: env(safe-area-inset-top, 0px); }
 .v3-page-header-meta { color: var(--mute); }
 .v3-page-header-action { flex: 0 0 auto; display: flex; align-items: center; }
 .v3-page-header-action:active { background: var(--surface-inset); transition: background-color 90ms; }
+
+/* Phase 1 · 今日页：只追加 v3- 规则，不改上面任何一条既有声明 */
+.v3-section.compact { padding: 2px var(--sp-1); }
+.v3-energy { margin-top: var(--sp-1); padding: var(--sp-1) var(--sp-3); }
+.v3-energy-top { display: flex; align-items: baseline; gap: var(--sp-2); }
+.v3-energy-num { font-family: var(--font-num); font-size: var(--fs-num-xl); font-weight: var(--fw-emphasis); letter-spacing: -0.02em; line-height: 1; }
+.v3-energy[data-tone=bad] .v3-energy-num { color: var(--status-bad-fg); }
+.v3-energy-track { height: 7px; margin-top: var(--sp-1); border-radius: var(--radius-pill); background: var(--surface-inset); overflow: hidden; }
+.v3-energy-fill { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--action-primary-bg); }
+.v3-energy-meta { margin-top: var(--sp-1); }
+.v3-macro-card { margin-top: var(--sp-1); padding: var(--sp-1) var(--sp-3); }
+.v3-macro-card .mrow { margin-bottom: 2px; }
+.v3-macro-card .mrow:last-child { margin-bottom: 0; }
+.v3-slot-row { padding: 0 var(--sp-1); }
+.v3-slot-name, .v3-slot-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-slot-row .v3-slot-add { min-width: var(--tap-target); min-height: var(--tap-target); }
+.v3-banner.v3-action-compact { padding: var(--sp-1) var(--sp-2); gap: var(--sp-2); }
+.v3-fold > .v3-fold-trigger { min-height: var(--tap-target); }
+.v3-banner .v3-banner-cta { min-height: var(--tap-target); }
+.v3-state-action button, .v3-row-action button { min-height: var(--tap-target); }
+.v3-row-action button { padding: 0 var(--sp-3); border: 1px solid var(--surface-hairline); border-radius: var(--radius-ctl); background: var(--action-quiet-bg); color: var(--action-quiet-fg); font-size: var(--fs-caption); }
+.v3-add-meal { min-height: var(--tap-target); }

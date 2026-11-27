@@ -13,14 +13,18 @@ import { formatClock, formatDayLabel } from '../core/date';
 import type { Meal, MealSlot } from '../core/db/types';
 import type { NutrientKey } from '../core/nutrition/types';
 import { useAppData } from '../store/AppData';
-import { Ring } from '../ui/Ring';
 import { MacroRows } from '../ui/MacroRows';
 import { MicroGrid, microSummary } from '../ui/MicroGrid';
 import { AdviceCard } from '../ui/AdviceCard';
 import { TONE_VAR } from '../ui/bpTone';
-import {
-  IconBreakfast, IconChevron, IconDinner, IconLunch, IconPencil, IconSnack, IconToday,
-} from '../ui/icons';
+import { IconBreakfast, IconChevron, IconDinner, IconLunch, IconPencil, IconSnack } from '../ui/icons';
+import { PageHeader } from '../ui/v3/PageHeader';
+import { SectionLabel } from '../ui/v3/SectionLabel';
+import { SlotRow } from '../ui/v3/SlotRow';
+import { ActionBanner } from '../ui/v3/ActionBanner';
+import { StateBlock } from '../ui/v3/StateBlock';
+import { FoldSection } from '../ui/v3/FoldSection';
+import { DataRow } from '../ui/v3/DataRow';
 
 /**
  * 餐次图标。原来这里是 ☀ ◐ ☾ ✚ —— 其中 ◐ 同时是 TabBar 的「小助手」，
@@ -32,6 +36,9 @@ const SLOT_ICON: Record<MealSlot, ComponentType<{ size?: number }>> = {
   dinner: IconDinner,
   snack: IconSnack,
 };
+
+/** 首屏四餐次固定顺序：早餐 → 午餐 → 晚餐 → 加餐 */
+const SLOT_ORDER: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 /** 带符号的整数：差值必须能看出方向，只写绝对值会被读反 */
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
@@ -63,7 +70,7 @@ function BpPair({ r }: { r: BpReading | null }) {
 export function TodayPage() {
   const { profile, goal, today } = useAppData();
   const nav = useNavigate();
-  /** 今日记录：默认只看最近更新的 3 条，更早的折起（0.9.8 取消整块折叠） */
+  /** 今日记录：默认只看最近更新的 3 条，更早的折起 */
   const [moreOpen, setMoreOpen] = useState(false);
 
   const meals = useLiveQuery(() => mealsOfDay(today), [today]);
@@ -79,7 +86,20 @@ export function TodayPage() {
     return { latest, recent };
   }, [today]);
 
-  if (!meals || !bpData) return <div className="main center">读取中…</div>;
+  // 加载态也保留 .hdr h1 与 .card 契约，且高度与落地后一致 —— 不再有一行裸「读取中…」
+  // 把整页顶下去再跳回来。
+  if (!meals || !bpData) {
+    return (
+      <>
+        <PageHeader title={formatDayLabel(today)} meta="正在读取本机记录" />
+        <div className="main">
+          <div className="card">
+            <StateBlock kind="loading" />
+          </div>
+        </div>
+      </>
+    );
+  }
 
   const bp = bpData.latest;
   const bpSum = summariseBp(bpData.recent);
@@ -98,7 +118,7 @@ export function TodayPage() {
 
   const advice = localAdvice({ kcal, protein, fiber, mealCount: sum.mealCount, goal });
   const slots = slotTotals(meals);
-  const planLine = (['breakfast', 'lunch', 'dinner', 'snack'] as const)
+  const planLine = SLOT_ORDER
     .filter((s) => slots[s] > 0)
     .map((s) => `${SLOT_LABELS[s]} ${Math.round(slots[s])}`)
     .join(' · ');
@@ -115,6 +135,32 @@ export function TodayPage() {
   const shown = moreOpen ? meals : recentMeals(meals, RECENT_MEALS);
   const hasMore = meals.length > RECENT_MEALS;
 
+  /** 能量状态：唯一的主数值、唯一的 --fs-num-xl。超出与剩余只差一个绝对值和一个词 */
+  const over = kcal > goal.kcal;
+  const energyNum = Math.abs(Math.round(goal.kcal - kcal));
+  const energyPct = goal.kcal > 0 ? Math.min(kcal / goal.kcal, 1) * 100 : 0;
+  const bannerTone: 'default' | 'warn' | 'ok' = advice.tone === 'good'
+    ? 'ok'
+    : advice.tone === 'empty' ? 'default' : 'warn';
+
+  /** 四餐次：有记录才给 kcal；没记录一律 null → SlotRow 渲染「— / 未记录」，不落成 0 */
+  const slotRows = SLOT_ORDER.map((s) => {
+    const inSlot = meals.filter((m) => m.slot === s);
+    const recorded = inSlot.length > 0;
+    const names = inSlot.flatMap((m) => m.items.map((i) => i.name)).slice(0, 2).join(' · ');
+    return {
+      slot: s,
+      label: SLOT_LABELS[s],
+      kcal: recorded ? Math.round(slots[s]) : null,
+      itemCount: recorded ? inSlot.reduce((n, m) => n + m.items.length, 0) : undefined,
+      detail: recorded ? (names || '已记录') : '未记录',
+    };
+  });
+
+  const goalLabel = profile.goalType === 'lose' ? '减脂'
+    : profile.goalType === 'gain' ? '增肌'
+      : profile.goalType === 'maintain' ? '维持' : '健康改善';
+
   async function remove(id: string, kcalOf: number) {
     if (!window.confirm(`删除这条记录（${Math.round(kcalOf)} kcal）？`)) return;
     await softDeleteMeal(id);
@@ -122,91 +168,106 @@ export function TodayPage() {
 
   return (
     <>
-      <div className="hdr">
-        <div>
-          <h1>{formatDayLabel(today)}</h1>
-          <div className="sub">
-            {profile.goalType === 'lose' ? '减脂' : profile.goalType === 'gain' ? '增肌' : profile.goalType === 'maintain' ? '维持' : '健康改善'}
-            {' · '}
-            {sum.mealCount > 0 ? `${sum.mealCount} 餐 · ${sum.itemCount} 项` : '尚未记录'}
-          </div>
-        </div>
-        {/* 这里原本还有一颗 ⌾ 拍照按钮 —— 底部导航正中间就是同一个入口，
-            离拇指更近、面积大 3 倍。一个动作两个入口，只会让右上角多一个要解码的符号。 */}
-        <span className={`pill ${kcal > goal.kcal ? 'bad' : 'ok'}`}>
-          {kcal > goal.kcal ? `超出 ${Math.round(kcal - goal.kcal)}` : `剩 ${Math.round(goal.kcal - kcal)}`} kcal
-        </span>
-      </div>
+      <PageHeader
+        title={formatDayLabel(today)}
+        meta={`${goalLabel} · ${sum.mealCount > 0 ? `${sum.mealCount} 餐 · ${sum.itemCount} 项` : '尚未记录'}`}
+        action={<span className="pill">数据只存本机</span>}
+      />
 
       <div className="main">
-        <Ring value={kcal} target={goal.kcal} />
+        {/* ① 紧凑能量状态：首屏唯一的大数字，热量差额标签只在此处给出 */}
+        <section className="card v3-energy" data-v3-section="energy" data-tone={over ? 'bad' : 'ok'}>
+          <div className="v3-energy-top">
+            <span className="v3-label">{over ? '已超出' : '剩余热量'}</span>
+            <strong className="v3-energy-num" data-testid="remaining-kcal">{energyNum}</strong>
+            <span className="v3-label">kcal</span>
+          </div>
+          <div className="v3-energy-track">
+            <span className="v3-energy-fill" style={{ width: `${energyPct}%` }} />
+          </div>
+          <div className="v3-energy-meta">
+            <span className="v3-label">已摄入 {Math.round(kcal)} · 目标 {Math.round(goal.kcal)}</span>
+          </div>
+        </section>
 
-        {/* 配额卡：宏量三条。
-            钠 / 盐那一段已整块删除 —— 钠的合计会被「这道菜放了多少盐」主导，
-            而盐是模型看图猜的，误差能到一倍以上；一个量不准又占据视觉重心的指标，
-            比没有这个指标更糟。微量在下面的折叠行里，一项没丢。 */}
-        <div className="card" style={{ marginTop: 6 }}>
-          <MacroRows totals={t} targets={{ protein: goal.proteinG, fat: goal.fatG, carbs: goal.carbsG }} />
-        </div>
+        {/* ② 宏量三条：保留一张可见 .card，只压紧留白，不碰 MacroRows 的计算 */}
+        <section data-v3-section="macro">
+          <SectionLabel label="宏量营养素" hint="蛋白 · 脂肪 · 碳水" className="compact" />
+          <div className="card v3-macro-card">
+            <MacroRows totals={t} targets={{ protein: goal.proteinG, fat: goal.fatG, carbs: goal.carbsG }} />
+          </div>
+        </section>
 
-        <AdviceCard
-          local={advice}
-          totals={t}
-          coverage={sum.coverage}
-          meals={meals}
-          profile={profile}
-          goal={goal}
-          planLine={planLine}
+        {/* ③ 四餐次：+ 直接把 meal slot 预置进拍照页；未记录绝不显示 0 */}
+        <section data-v3-section="slots">
+          <SectionLabel label="四餐次记录" hint="点 + 预置餐次" className="compact" />
+          {slotRows.map((row) => (
+            <SlotRow
+              key={row.slot}
+              slot={row.slot}
+              label={row.label}
+              kcal={row.kcal}
+              itemCount={row.itemCount}
+              detail={row.detail}
+              onAdd={() => nav(`/capture?slot=${row.slot}`)}
+            />
+          ))}
+        </section>
+
+        {/* ④ 一条行动条。basis 只报依据、不报热量差额；text 只用 advice.body，
+            因为本地规则的 headline 里会写出差额文案。不调用 AI。 */}
+        <section data-v3-section="action">
+          <ActionBanner
+            basis={`依据 ${sum.mealCount} 餐 ${sum.itemCount} 项 · 蛋白 ${Math.round(protein)}/${Math.round(goal.proteinG)} g`}
+            text={advice.body}
+            cta={{ label: '记一餐', onClick: () => nav('/capture') }}
+            tone={bannerTone}
+            className="v3-action-compact"
+          />
+        </section>
+
+        {/* ── FOLD 之下：明细与操作全部下沉，默认收起；children 常挂载，不懒加载 ── */}
+
+        <FoldSection summary={`微量营养素 · 达标 ${micro.hit} / 有数据 ${micro.known}`} defaultOpen={false}>
+          <MicroGrid totals={t} coverage={sum.coverage} targets={microTargets} />
+        </FoldSection>
+
+        {/* 两条紧凑读数：血压最新值带日期（可能不是今天）；体重明确写「档案」，不冒充实测 */}
+        <DataRow
+          label={bp ? `最近血压 · ${formatDayLabel(bp.date, today)}` : '最近血压'}
+          value={bp ? `${bp.systolic}/${bp.diastolic}` : '—'}
+          unit={bp ? 'mmHg' : undefined}
+          tone={bp ? 'default' : 'unknown'}
+          action={<button type="button" onClick={() => nav('/bp/capture')}>记一次</button>}
+        />
+        <DataRow
+          label="档案体重"
+          value={profile.weightKg}
+          unit="kg"
+          action={<button type="button" onClick={() => nav('/stats?tab=bp')}>查看趋势 ›</button>}
         />
 
-        {/* 微量 14 格**常显**，不再折叠。
-            位置仍在建议卡（含「今日来源 TOP3」）之下：原来它夹在宏量卡与建议卡之间，
-            把「今天还剩多少 → 这说明什么」这条主线切断；现在它和 TOP3 挨着，都是明细。
+        <FoldSection summary="详细建议与 TOP 来源" defaultOpen={false}>
+          <AdviceCard
+            local={advice}
+            totals={t}
+            coverage={sum.coverage}
+            meals={meals}
+            profile={profile}
+            goal={goal}
+            planLine={planLine}
+          />
+        </FoldSection>
 
-            折叠换来的首屏高度不值得：这个 App 的卖点就是 19 项全覆盖，
-            折起来等于把卖点藏到一次点击后面，用户会以为只统计了热量和三大宏量。
-            14 格是 7 列 2 行，高度可控；真正把页面撑长的是逐条记录，
-            那个已经改成默认只展开最近 3 条。 */}
-        <div className="card">
-          <div className="title row">
-            <span>微量营养素</span>
-            <span>
-              {micro.known > 0
-                ? `${micro.known} 项有数据${micro.hit > 0 ? ` · 达标 ${micro.hit}` : ''}`
-                : `${micro.total} 项待补`}
-            </span>
-          </div>
-          <MicroGrid totals={t} coverage={sum.coverage} targets={microTargets} />
-        </div>
-
-        <div style={{ marginTop: 16 }}>
-          {/* 空态直接说完怎么记第一餐，不折叠也不给「展开」——
-              0 条时折起来只会把唯一引导藏到一次点击后面。 */}
+        <FoldSection summary={`今日记录 · ${meals.length} 餐 ${sum.itemCount} 项`} defaultOpen={false}>
           {meals.length === 0 ? (
-            <>
-              <div className="row" style={{ padding: '0 2px', marginBottom: 8 }}>
-                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--dim)' }}>今日记录</span>
-              </div>
-              <div className="empty">
-                <span className="ic"><IconToday size={26} /></span>
-                还没有记录。<br />点中间的相机拍一张，或者跟小助手说一句。
-              </div>
-            </>
+            <StateBlock
+              kind="empty"
+              message="还没有记录。点中间的相机拍一张，或者跟小助手说一句。"
+              cta={{ label: '拍照记一餐', onClick: () => nav('/capture') }}
+            />
           ) : (
             <>
-              {/* 标题行常显。原来是整块折叠（连标题都在按钮里），收起时看不出今天记没记、
-                  记了几餐；现在固定报「N 餐 M 项」，只把多出来的条目收起来。 */}
-              <div className="row" style={{ padding: '0 2px', marginBottom: 8 }}>
-                <span style={{
-                  fontSize: 'var(--fs-caption)', fontWeight: 'var(--fw-emphasis)', color: 'var(--dim)',
-                }}>
-                  今日记录
-                </span>
-                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--mute)' }}>
-                  {meals.length} 餐 {sum.itemCount} 项
-                </span>
-              </div>
-
               {shown.map((m) => {
                 const k = typeof m.totals.kcal === 'number' ? m.totals.kcal : 0;
                 const names = m.items.map((i) => i.name).join(' · ');
@@ -239,8 +300,7 @@ export function TodayPage() {
                 );
               })}
 
-              {/* 超过 3 条才出现。展开后按钮变成「收起」而不是消失 ——
-                  消失的话只能靠刷新回到折叠态。 */}
+              {/* 超过 3 条才出现。展开后按钮变成「收起」而不是消失 */}
               {hasMore && (
                 <button
                   className={`more-btn ${moreOpen ? 'open' : ''}`}
@@ -253,66 +313,63 @@ export function TodayPage() {
               )}
             </>
           )}
+        </FoldSection>
 
-          {/* 「记一餐」在折叠体**外面**：折叠只收内容，不收操作。
-              否则收起状态下想手动记一餐，得先点开面板才能找到入口 —— 等于藏了一个功能。 */}
-          <button className="btn-ghost-wide" onClick={() => nav('/add')}>
-            记一餐 · 搜索食物
-          </button>
-        </div>
+        {/* 「记一餐 · 搜索食物」在折叠体外面：折叠只收内容，不收操作 */}
+        <button className="btn-ghost-wide v3-add-meal" onClick={() => nav('/add')}>
+          记一餐 · 搜索食物
+        </button>
 
-        {/* 血压：原来拆了两张卡（最新一次 + 近 14 天晨晚峰），合计 440px，占页面尾部 25%。
-            但两张卡讲的其实是同一件事 —— 血压怎么样。合成一张，晨晚峰退成一行。
-
-            血压卡显示的是最新一次、**可能不是今天的** —— 昨天晚上量的，在今天早上
-            依然是"最近那次"，所以日期必须紧跟在数值旁，别被读成今天的值。 */}
-        <div className="card">
-          <div className="bphd">
-            <span className="k">血压</span>
-            {bp ? (
-              <span style={{ color: TONE_VAR[toneOf(bp)] }}>
-                <b>{bp.systolic}/{bp.diastolic}</b>
-                <em>{BP_LABEL[classify(bp)]}</em>
-              </span>
-            ) : (
-              <span className="none">还没有记录</span>
-            )}
-          </div>
-
-          {bp ? (
-            <div className="bpmeta">
-              {formatDayLabel(bp.date, today)} {formatClock(bp.measuredAt)} · mmHg
-            </div>
-          ) : null}
-
-          {/* 晨峰 / 晚峰：只看最近 14 天。零记录时整行不渲染 ——
-              上面已经说过「还没有记录」，再来一行空的是重复。
-              只说差值，不说「晨峰偏高」：本项目不做诊断，两侧各 3 次的差值
-              本来就可能只是那几天睡得不一样。 */}
-          {bpSum.recordedDays > 0 && (
-            <div className="bpline">
-              <span className="k">近 {HOME_BP_DAYS} 天</span>
-              <span>
-                晨 {MORNING[0]}–{MORNING[1]}点 <BpPair r={bpSum.morningMean} />
-                <i>{bpSum.morningCount} 次</i>
-              </span>
-              <span>
-                晚 {EVENING[0]}–{EVENING[1]}点 <BpPair r={bpSum.eveningMean} />
-                <i>{bpSum.eveningCount} 次</i>
-              </span>
-              {bpDelta ? (
-                <span className="d">
-                  晨−晚 {signed(bpDelta.systolic)}/{signed(bpDelta.diastolic)}
+        <FoldSection summary="血压详情与近 14 天晨晚峰" defaultOpen={false}>
+          {/* 血压卡显示的是最新一次、**可能不是今天的** —— 昨天晚上量的，在今天早上
+              依然是"最近那次"，所以日期必须紧跟在数值旁，别被读成今天的值。 */}
+          <div className="card">
+            <div className="bphd">
+              <span className="k">血压</span>
+              {bp ? (
+                <span style={{ color: TONE_VAR[toneOf(bp)] }}>
+                  <b>{bp.systolic}/{bp.diastolic}</b>
+                  <em>{BP_LABEL[classify(bp)]}</em>
                 </span>
-              ) : null}
+              ) : (
+                <span className="none">还没有记录</span>
+              )}
             </div>
-          )}
 
-          <div className="bpact">
-            <button onClick={() => nav('/bp/capture')}>{bp ? '再记一次' : '记一次'}</button>
-            <button onClick={() => nav('/stats?tab=bp')}>查看趋势 ›</button>
+            {bp ? (
+              <div className="bpmeta">
+                {formatDayLabel(bp.date, today)} {formatClock(bp.measuredAt)} · mmHg
+              </div>
+            ) : null}
+
+            {/* 晨峰 / 晚峰：只看最近 14 天。零记录时整行不渲染。
+                只说差值，不说「晨峰偏高」：本项目不做诊断，两侧各 3 次的差值
+                本来就可能只是那几天睡得不一样。 */}
+            {bpSum.recordedDays > 0 && (
+              <div className="bpline">
+                <span className="k">近 {HOME_BP_DAYS} 天</span>
+                <span>
+                  晨 {MORNING[0]}–{MORNING[1]}点 <BpPair r={bpSum.morningMean} />
+                  <i>{bpSum.morningCount} 次</i>
+                </span>
+                <span>
+                  晚 {EVENING[0]}–{EVENING[1]}点 <BpPair r={bpSum.eveningMean} />
+                  <i>{bpSum.eveningCount} 次</i>
+                </span>
+                {bpDelta ? (
+                  <span className="d">
+                    晨−晚 {signed(bpDelta.systolic)}/{signed(bpDelta.diastolic)}
+                  </span>
+                ) : null}
+              </div>
+            )}
+
+            <div className="bpact">
+              <button onClick={() => nav('/bp/capture')}>{bp ? '再记一次' : '记一次'}</button>
+              <button onClick={() => nav('/stats?tab=bp')}>查看趋势 ›</button>
+            </div>
           </div>
-        </div>
+        </FoldSection>
 
         <div className="hint">
           份量靠估算，误差客观存在。记录的价值在于趋势，不在单餐精确到克。

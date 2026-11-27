@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { recogniseMeal } from '../core/ai/client';
 import { AiError, AI_ERROR_TEXT, type RawAiItem } from '../core/ai/types';
 import { deobfuscate } from '../core/ai/keyStore';
@@ -106,7 +106,13 @@ export function CapturePage() {
   const [status, setStatus] = useState('准备中');
   const [draft, setDraft] = useState<CaptureItem[]>([]);
   const [assumptions, setAssumptions] = useState<string[]>([]);
-  const [slot, setSlot] = useState<MealSlot>(guessSlot());
+  /** 今日页「+」带过来的餐次预置：只认白名单里的值，其余仍按时间猜。
+      只读一次作 useState 初值，之后用户仍可在页内改，不碰识别/保存链路。 */
+  const [sp] = useSearchParams();
+  const [slot, setSlot] = useState<MealSlot>(() => {
+    const preset = sp.get('slot');
+    return SLOTS.includes(preset as MealSlot) ? (preset as MealSlot) : guessSlot();
+  });
   const [err, setErr] = useState<{ text: string; code: string } | null>(null);
   const [saving, setSaving] = useState(false);
   /** 假设默认收起：它是「为什么这么算」的信任来源，不是每次都要读的内容 */
