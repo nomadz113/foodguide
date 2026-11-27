@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { parseIntent } from '../core/ai/client';
 import { AiError } from '../core/ai/types';
@@ -22,6 +23,9 @@ import type { ChatMessage } from '../core/db/types';
 import { useAppData } from '../store/AppData';
 import { useKeyboardInset } from '../ui/keyboard';
 import { NumInput } from '../ui/NumInput';
+import { PageHeader } from '../ui/v3/PageHeader';
+import { SectionLabel } from '../ui/v3/SectionLabel';
+import { StateBlock } from '../ui/v3/StateBlock';
 
 const r0 = (n: number) => Math.round(n);
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -65,6 +69,14 @@ export function ChatPage() {
   const abortRef = useRef<AbortController | null>(null);
   /** 键盘高度。壳收缩后最后一条消息会掉到可视区外，必须跟着滚一次 */
   const kb = useKeyboardInset();
+
+  /**
+   * 「依据」条要显示今日几餐。只读、只用于展示 —— 与 answerLocally 里
+   * mealsOfDay(today) 是同一个口径，用户看到「今日 N 餐」就知道模型手里有没有料。
+   * 首次渲染是 undefined，用「—」表示还没读到，不拿 0 冒充。
+   */
+  const todayMeals = useLiveQuery(() => mealsOfDay(today), [today]);
+  const mealCount = todayMeals?.length;
 
   useEffect(() => {
     void recentChat(60).then(setMsgs);
@@ -207,13 +219,35 @@ export function ChatPage() {
 
   return (
     <>
-      <div className="hdr">
-        <div>
-          <h1 style={{ fontSize: 20 }}>小助手</h1>
-          <div className="sub">说一句话就能记账 · 也能定义食物</div>
-        </div>
-        {msgs.length > 0 && (
-          <button className="pill" onClick={() => void clearAll()}>清空</button>
+      {/* 原来这里用 h1 内联 20px 把标题压小，与今日/档案/设置三页的 .hdr h1 不一致；
+          交给 --fs-display，四个 .hdr 页头才真正同高。（统计页用自己的 .stathd，本轮不动。） */}
+      <PageHeader
+        title="小助手"
+        meta="说一句话就能记账 · 也能定义食物"
+        action={
+          msgs.length > 0 ? (
+            <button className="pill" onClick={() => void clearAll()}>清空</button>
+          ) : undefined
+        }
+      />
+
+      {/* 「依据」与「没 Key」都是页面级条件，不属于对话内容：
+          放在滚动区之外，既不会被消息顶走，也不会把 .chat-empty 的 min-height:100%
+          撑出多余的滚动条（.chat-empty 靠 100% 撑满可视区，多一个兄弟节点就会溢出）。 */}
+      <div style={{ flex: '0 0 auto', padding: '0 16px' }}>
+        <SectionLabel
+          label="依据"
+          hint={`${formatDayLabel(today)} · 今日 ${mealCount ?? '—'} 餐 · 本机记录 · 写入前确认`}
+        />
+
+        {/* 没有 Key 就不是「提示」而是「功能不可用」：整页只剩本地问答，
+            所以给 error 状态块 + 去设置的主按钮，而不是塞在输入框下面一行绿字。 */}
+        {settings.mode === 'direct' && !settings.apiKeyCipher && (
+          <StateBlock
+            kind="error"
+            message="还没填 API Key，识别与对话不可用。填上之后这里会自动恢复。"
+            cta={{ label: '去设置填写', onClick: () => nav('/settings') }}
+          />
         )}
       </div>
 
@@ -275,7 +309,7 @@ export function ChatPage() {
           <div ref={bottomRef} />
         </div>
 
-        {err && <div className="alert error" style={{ marginTop: 10 }}>{err}</div>}
+        {err && <StateBlock kind="error" message={err} className="v3-chat-err" />}
       </div>
 
       <div className="composer">
@@ -307,11 +341,6 @@ export function ChatPage() {
             发送
           </button>
         </div>
-        {settings.mode === 'direct' && !settings.apiKeyCipher && (
-          <button className="hint" style={{ color: 'var(--green)', marginTop: 6 }} onClick={() => nav('/settings')}>
-            还没填 API Key，去设置里填写
-          </button>
-        )}
       </div>
     </>
   );

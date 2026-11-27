@@ -1869,3 +1869,6 @@ html.ios-standalone .app { padding-top: env(safe-area-inset-top, 0px); }
 
 /* Phase 3 · 统计页：摘要与结论/空态之间留一行气口（无颜色、无新结构类嵌套） */
 .v3-stats-gap { margin-top: var(--sp-2); }
+
+/* Phase 4 · 助手页：气泡区 padding-bottom 只有 4px，错误块需要自己的上边距 */
+.v3-chat-err { margin-top: var(--sp-2); }

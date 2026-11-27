@@ -15,6 +15,9 @@ import {
 import { pickTextFile, saveTextFile } from '../core/backup/file';
 import { parseBackup, summarizeBackup, type BackupFile, type BackupSummary } from '../core/backup/types';
 import type { ThemeMode } from '../native/theme';
+import { PageHeader } from '../ui/v3/PageHeader';
+import { SectionLabel } from '../ui/v3/SectionLabel';
+import { FoldSection } from '../ui/v3/FoldSection';
 
 const DASHSCOPE_BASE = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 
@@ -293,15 +296,16 @@ export function SettingsPage() {
 
   return (
     <>
-      <div className="hdr">
-        <div>
-          <h1>设置</h1>
-          <div className="sub">本机配置 · 不上传服务器</div>
-        </div>
-        <span className="pill">{foods?.length ?? 0} 条食物</span>
-      </div>
+      <PageHeader
+        title="设置"
+        meta="本机配置 · 不上传服务器"
+        action={<span className="pill">{foods?.length ?? 0} 条食物</span>}
+      />
 
       <div className="main">
+        {/* 五个分组对应设置页的五件事。页内不加 Tab：改了没保存的设置
+            藏在 Tab 后面，切回来才发现没生效，比长滚动更糟。 */}
+        <SectionLabel label="外观与切日" hint="深色模式 · 一天的开始" />
         <div className="flabel">外观</div>
         <div className="theme-seg">
           {THEME_OPTIONS.map((o) => (
@@ -333,7 +337,7 @@ export function SettingsPage() {
           按凌晨 {settings.dayStartHour} 点切日。熬夜到 2 点吃的夜宵会算进前一天，不会被切开。
         </div>
 
-        <div className="flabel">AI 识别</div>
+        <SectionLabel label="AI 识别" hint="百炼视觉模型 · Key 只存本机" />
         <div className="card" style={{ marginTop: 0 }}>
           <div className="krow">
             <span className="k">视觉模型</span>
@@ -383,7 +387,8 @@ export function SettingsPage() {
           {msg ?? 'Key 只存在本机浏览器（混淆存储，非加密）。要分享给别人请改用云函数代理，Key 进环境变量。'}
         </div>
 
-        <div className="flabel">数据</div>
+        {/* 这一组的 .krow 结构不能动：check-backup.mjs 靠「餐次」这一行读本机记录数 */}
+        <SectionLabel label="数据与存储" hint="全部记录都在本机 IndexedDB" />
         <div className="card" style={{ marginTop: 0 }}>
           <div className="krow">
             <span className="k">食物库</span>
@@ -407,7 +412,7 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="flabel">食物库</div>
+        <SectionLabel label="食物库" hint="缺什么在这里补" />
         <div className="card" style={{ marginTop: 0 }}>
           <button className="rowbtn" onClick={() => nav('/misses')}>
             <span className="k">库缺口清单</span>
@@ -419,7 +424,8 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="flabel">备份</div>
+        {/* 备份按钮不进折叠：换机时唯一的一条路，藏起来等于没有 */}
+        <SectionLabel label="备份与恢复" hint="换手机 / 换入口前必做" />
         <div className="hint" style={{ textAlign: 'left', margin: '0 0 8px' }}>
           数据只存在这台设备的这个入口里 —— 换手机、换入口、清缓存都会读不到。
           导出一份文件就能搬走。上次备份：{relTime(settings.lastBackupAt)}。
@@ -511,15 +517,20 @@ export function SettingsPage() {
           </div>
         )}
 
-        <ImeDiag />
-        <StorageDiag />
-        {/* 构建戳：wb 版页面来自线上站，出问题先确认设备上跑的是哪一版，别再猜。
-            弱化用 --info-fg2（5.18:1 on info-inset）这个**已经算过**的值，
-            不压 opacity —— 12px 下 opacity .75 会把 --mute 的 5.74 乘成 3.36，不达标，
-            而且这种写法在换色板时会静默失效。 */}
-        <div className="hint" style={{ marginTop: 8, fontSize: 'var(--fs-caption)', color: 'var(--info-fg2)' }}>
-          界面版本 {__BUILD__}
-        </div>
+        {/* 诊断与版本：平时用不上，出问题时要能一眼找到。
+            收进折叠但 children 常挂载 —— ImeDiag 的 resize 监听和 StorageDiag 的用量
+            读数都要在展开前就已经跑起来，否则展开瞬间会先闪一下空值。 */}
+        <FoldSection className="plain" summary="诊断与版本" defaultOpen={false}>
+          <ImeDiag />
+          <StorageDiag />
+          {/* 构建戳：wb 版页面来自线上站，出问题先确认设备上跑的是哪一版，别再猜。
+              弱化用 --info-fg2（5.18:1 on info-inset）这个**已经算过**的值，
+              不压 opacity —— 12px 下 opacity .75 会把 --mute 的 5.74 乘成 3.36，不达标，
+              而且这种写法在换色板时会静默失效。 */}
+          <div className="hint" style={{ marginTop: 8, fontSize: 'var(--fs-caption)', color: 'var(--info-fg2)' }}>
+            界面版本 {__BUILD__}
+          </div>
+        </FoldSection>
 
         <button
           style={{ width: '100%', marginTop: 18, padding: '12px 0', fontSize: 12.5, color: 'var(--bad-fg)' }}

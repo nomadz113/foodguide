@@ -12,6 +12,8 @@ import { dayKey, formatDayLabel } from '../core/date';
 import { useAppData } from '../store/AppData';
 import { NumInput } from '../ui/NumInput';
 import { TONE_VAR } from '../ui/bpTone';
+import { PageHeader } from '../ui/v3/PageHeader';
+import { SectionLabel } from '../ui/v3/SectionLabel';
 
 const EXERCISES: { key: ExerciseType; label: string }[] = [
   { key: 'strength', label: '力量训练' },
@@ -68,19 +70,20 @@ export function ProfilePage() {
 
   return (
     <>
-      <div className="hdr">
-        <div>
-          <h1>个人档案</h1>
-          <div className="sub">{age} 岁 · {ACTIVITY_LABELS[draft.activityLevel]} · 数据只存在本机</div>
-        </div>
-        {/* 这里原本是一个 BMI 徽标，而 BMI 在下面的「由公式算出」卡里还有一份。
-            换成设置入口：档案页是所有「去哪儿配置」的出发点，而它原本在最底部。 */}
-        <button className="pill" onClick={() => nav('/settings')} aria-label="打开设置">
-          设置 ›
-        </button>
-      </div>
+      <PageHeader
+        title="个人档案"
+        meta={`${age} 岁 · ${ACTIVITY_LABELS[draft.activityLevel]} · 数据只存在本机`}
+        action={
+          // 这里原本是一个 BMI 徽标，而 BMI 在下面的「由公式算出」卡里还有一份。
+          // 换成设置入口：档案页是所有「去哪儿配置」的出发点，而它原本在最底部。
+          <button className="pill" onClick={() => nav('/settings')} aria-label="打开设置">
+            设置 ›
+          </button>
+        }
+      />
 
       <div className="main">
+        <SectionLabel label="身体数据" hint="算 BMR / TDEE 的输入" />
         <div className="seg">
           {(['male', 'female'] as const).map((s) => (
             <button key={s} className={draft.sex === s ? 'on' : ''} onClick={() => patch('sex', s)}>
@@ -132,7 +135,9 @@ export function ProfilePage() {
           </button>
         </div>
 
-        <div className="flabel">活动水平</div>
+        {/* 第二组：活动与目标。「活动水平」原来的 .flabel 与下面 select 自己的
+            「日常活动（不含专门运动）」重复，分组标题已经承担了这层语义，故删掉。 */}
+        <SectionLabel label="活动与目标" hint="决定 TDEE 与蛋白系数" />
         <label className="field">
           <span>日常活动（不含专门运动）</span>
           <select
@@ -211,7 +216,8 @@ export function ProfilePage() {
           <div key={`w${idx}`} className="alert"><span className="ic">!</span><span>{w}</span></div>
         ))}
 
-        {/* 计算结果 */}
+        {/* 第三组：只读结果。分组标题点明「只读」，用户就不会去点这两张卡。 */}
+        <SectionLabel label="计算结果 · 只读" hint="改上面的输入会立刻重算" />
         <div className="card">
           <div className="title row">
             <span>由公式算出</span>
@@ -276,8 +282,9 @@ export function ProfilePage() {
           以上为一般性建议，特殊情况请遵医嘱。
         </div>
 
-        <div className="card" style={{ marginTop: 12 }}>
-          <div className="title">数据</div>
+        {/* 第四组：数据与设置。卡片原来的 .title「数据」与分组标题重复，去掉。 */}
+        <SectionLabel label="数据与设置" hint="血压、存储位置、最近备份" />
+        <div className="card">
           <button
             onClick={() => nav('/stats?tab=bp')}
             style={{ display: 'block', width: '100%', textAlign: 'left' }}
@@ -286,7 +293,11 @@ export function ProfilePage() {
             <div className="krow">
               <span className="k">血压记录</span>
               <span className="v" style={{ fontSize: 'var(--fs-caption)' }}>
-                {bp ? (
+                {/* useLiveQuery 首次渲染是 undefined。原来这里直接落到「还没有记录」，
+                    等于把「还没查完」说成了「没记录过」—— 两者结论相反。 */}
+                {bp === undefined ? (
+                  <span style={{ color: 'var(--mute)' }}>读取中…</span>
+                ) : bp ? (
                   <>
                     {bp.systolic}/{bp.diastolic}
                     <small style={{ marginLeft: 6, color: TONE_VAR[toneOf(bp)] }}>
