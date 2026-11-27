@@ -31,7 +31,9 @@ export function StatsPage() {
   const bp = useBpStats();
 
   const active = tab === 'diet' ? diet : bp;
-  const sub = (tab === 'diet' ? diet.view : bp.view)?.sub;
+  // 摘要已经上移成面板里的 SummaryStrip，这一行不再重复「记录 X/Y 天 · 日均 kcal」。
+  // 窗口日期由面板内的 PeriodNav 承担，所以页头留空 —— 只保留 .stathd-sub 的
+  // 元素与 min-height，切分区时高度不跳（见 index.css 里那段注释）。
 
   /**
    * 必须 replace。
@@ -93,7 +95,7 @@ export function StatsPage() {
         {/* sub 为空时**留空**而不是写「读取中…」：有文案和没文案会把这一行的高度
             从 17 变到 0，切分区时页面上下抖一下。.stathd-sub 现在固定 min-height:17px，
             所以这里只要不写字就行。等待语言统一交给 .main 里的骨架。 */}
-        <div className="stathd-sub">{sub ?? ''}</div>
+        <div className="stathd-sub" />
       </div>
 
       {/* key={tab}：切分区时重建滚动容器，把上一次的滚动位置归零。

@@ -6,19 +6,25 @@ import { PERIOD_DAYS } from '../../core/report/period';
 import { BP_SOURCE_LABEL } from '../../core/bp/entry';
 import { TIME_SOURCE_LABEL } from '../../core/media/takenAt';
 import { formatClock, formatDayLabel } from '../../core/date';
-import { IconClock } from '../../ui/icons';
 import type { BpEntry } from '../../core/db/types';
 import { useAppData } from '../../store/AppData';
 import { TONE_VAR, toneIcon } from '../../ui/bpTone';
 import { BpChart } from '../../ui/BpChart';
 import { PeriodNav } from '../../ui/PeriodNav';
+import { SummaryStrip } from '../../ui/v3/SummaryStrip';
+import { ActionBanner } from '../../ui/v3/ActionBanner';
+import { FoldSection } from '../../ui/v3/FoldSection';
+import { StateBlock } from '../../ui/v3/StateBlock';
 import type { BpStatsResult } from './useBpStats';
 
 /**
  * 血压分区的面板。
  *
- * 只渲染 `<div className="main">` 里的内容：头部（h1 / 摘要 / 周月季）与分区切换
- * 由 StatsPage 统一持有，否则两个分区会各自画一套间距不一致的页头。
+ * 只渲染 `<div className="main">` 里的内容：头部（分区 / 周月季）由 StatsPage 持有。
+ *
+ * V3 的阅读顺序与饮食分区一致：四格摘要 → 一条提示（只在有话说时出现）→ 趋势图
+ * → 最近一次 → 明细沉到折叠层。**「平均」只出现在摘要与「本期统计」里，
+ * 「最近一次」永远是单独一张卡** —— 两者相差一次测量，混在一起会被读成同一天。
  */
 export function BpStats({ st }: { st: BpStatsResult }) {
   const { today } = useAppData();
@@ -30,9 +36,36 @@ export function BpStats({ st }: { st: BpStatsResult }) {
   const kind = st.kind;
   const range = st.range;
 
+  /**
+   * 只有真的「有话说」时才占一条行动条：
+   * ① 最近一次带心律不齐标记（需要用户留意，但不能升级成诊断）；
+   * ② 本窗口有记录、但晨晚任一侧不足 3 次 —— 说明那时「晨晚峰」还不成立。
+   * 其余情况返回 null，不在首屏堆提示。
+   */
+  const irregular = v.latest?.flags?.irregular === true;
+  const cannotCompare = !irregular && s.recordedDays > 0 && !s.windowComparable;
+
   return (
     <>
       <PeriodNav kind={kind} offset={st.offset} label={range.label} onChange={st.setOffset} />
+
+      {/* 分母全部保留：记录 X/本窗口 N 天、达标 X/记录 X 天、有记录占比 */}
+      <SummaryStrip
+        recordedDays={`${s.recordedDays}/${range.elapsed.length}`}
+        dailyMean={s.mean ? `${s.mean.systolic}/${s.mean.diastolic}` : '—'}
+        hitDays={`${s.onTargetDays}/${s.recordedDays}`}
+        coverage={`${Math.round((s.recordedDays / Math.max(range.elapsed.length, 1)) * 100)}%`}
+        labels={{ dailyMean: '平均血压' }}
+      />
+
+      {irregular || cannotCompare ? (
+        <ActionBanner
+          className="v3-stats-gap"
+          basis="本期提示"
+          text={irregular ? '最近一次带心律不齐标记' : '晨晚各至少 3 次记录才能比较'}
+          tone={irregular ? 'warn' : 'default'}
+        />
+      ) : null}
 
       <div className="card">
         <div className="title row">
@@ -74,13 +107,10 @@ export function BpStats({ st }: { st: BpStatsResult }) {
         </div>
       )}
 
+      {/* ── 明细沉到折叠层 ── */}
       {s.recordedDays > 0 ? (
         <>
-          <div className="card" style={{ marginTop: 12 }}>
-            <div className="title row">
-              <span>这段时间</span>
-              <span style={{ fontSize: 'var(--fs-caption)' }}>{range.label}</span>
-            </div>
+          <FoldSection className="plain" defaultOpen={false} summary="本期统计">
             <div className="krow">
               <span className="k">平均</span>
               <span className="v">
@@ -116,13 +146,9 @@ export function BpStats({ st }: { st: BpStatsResult }) {
               达标线 {BP_TARGET_DEFAULT.systolic}/{BP_TARGET_DEFAULT.diastolic} mmHg；
               一天多次测量先取当天平均值再判定，测得多不会让达标率变低。
             </div>
-          </div>
+          </FoldSection>
 
-          <div className="card" style={{ marginTop: 12 }}>
-            <div className="title row">
-              <span>晨峰 / 晚峰</span>
-              <span style={{ fontSize: 'var(--fs-caption)' }}>6–10 点 vs 18–22 点</span>
-            </div>
+          <FoldSection className="plain" defaultOpen={false} summary="晨晚峰">
             <div className="krow">
               <span className="k">晨 6–10 点</span>
               <span className="v">
@@ -148,37 +174,28 @@ export function BpStats({ st }: { st: BpStatsResult }) {
                 ? '晨晚两侧样本都够，可以参考两者的差值变化。'
                 : '晨、晚各至少需要 3 次记录才能比较，现在样本还不够。'}
             </div>
-          </div>
+          </FoldSection>
         </>
       ) : (
-        <div className="card" style={{ marginTop: 12 }}>
-          <div className="empty">
-            <span className="ic"><IconClock size={26} /></span>
-            这段时间还没有血压记录。
-            <br />
-            往回翻一个窗口，或者现在记一次。
-          </div>
-        </div>
+        <StateBlock
+          className="v3-stats-gap"
+          kind="empty"
+          message="这段时间还没有血压记录。往回翻一个窗口，或者现在记一次。"
+        />
       )}
 
+      {/* 两个入口放在折叠外：收起状态下也要能一键记一次 */}
       <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-        <button className="pill ok" style={{ flex: 1, height: 44 }} onClick={() => nav('/bp/capture')}>
+        <button className="pill ok" style={{ flex: 1, height: 'var(--tap-target)' }} onClick={() => nav('/bp/capture')}>
           拍照识别
         </button>
-        <button className="pill" style={{ flex: 1, height: 44 }} onClick={() => nav('/bp/manual')}>
+        <button className="pill" style={{ flex: 1, height: 'var(--tap-target)' }} onClick={() => nav('/bp/manual')}>
           手动输入
         </button>
       </div>
 
       {v.rows.length > 0 && (
-        <div className="card" style={{ marginTop: 14, padding: 0, background: 'none', border: 0 }}>
-          <div className="title row" style={{ padding: '0 2px', marginBottom: 8 }}>
-            <span style={{ fontSize: 12.5, color: 'var(--dim)', fontWeight: 'var(--fw-emphasis)' }}>
-              本窗口内的记录
-            </span>
-            <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--mute)' }}>{v.rows.length} 条</span>
-          </div>
-
+        <FoldSection className="plain" defaultOpen={false} summary={`本窗口记录 · ${v.rows.length} 条`}>
           {[...v.rows].reverse().map((bp) => {
             const tone = toneOf(bp);
             return (
@@ -217,7 +234,7 @@ export function BpStats({ st }: { st: BpStatsResult }) {
               </div>
             );
           })}
-        </div>
+        </FoldSection>
       )}
 
       <div className="hint" style={{ marginTop: 14, lineHeight: 1.6 }}>

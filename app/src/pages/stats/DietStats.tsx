@@ -1,9 +1,18 @@
 import { PERIOD_DAYS, WEIGHT_MA_DAYS } from '../../core/report/period';
 import { Sparkline } from '../../ui/Sparkline';
 import { PeriodNav } from '../../ui/PeriodNav';
+import { SummaryStrip } from '../../ui/v3/SummaryStrip';
+import { ActionBanner } from '../../ui/v3/ActionBanner';
+import { FoldSection } from '../../ui/v3/FoldSection';
+import { StateBlock } from '../../ui/v3/StateBlock';
+import type { VerdictTone } from '../../core/report/verdict';
 import type { DietStatsResult } from './useDietStats';
 
 const f0 = (n: number) => Math.round(n).toLocaleString();
+
+/** 结论 → 行动条的语气。muted 表示「数据还不够」，不该染成警示色 */
+const bannerTone = (tone: VerdictTone): 'ok' | 'warn' | 'default' =>
+  (tone === 'good' ? 'ok' : tone === 'muted' ? 'default' : 'warn');
 
 /**
  * 饮食分区的面板。
@@ -11,6 +20,9 @@ const f0 = (n: number) => Math.round(n).toLocaleString();
  * 只渲染 `<div className="main">` 里的内容：页头与分区切换由 StatsPage 持有。
  * 所有数字都来自 `useDietStats`，这里不碰数据库 —— 展示与取数分开之后，
  * 「统计页」这个壳才能同时挂两种完全不同的数据源。
+ *
+ * V3 的阅读顺序：本期四格摘要 → 一条结论 → 主图 → 明细全部沉到折叠层。
+ * 首屏只回答「这一段怎么样」，想看「为什么 / 缺口在哪 / 体重曲线」再各点开一层。
  */
 export function DietStats({ st }: { st: DietStatsResult }) {
   const v = st.view;
@@ -30,6 +42,18 @@ export function DietStats({ st }: { st: DietStatsResult }) {
     <>
       <PeriodNav kind={st.kind} offset={st.offset} label={st.range.label} onChange={st.setOffset} />
 
+      {/* 四格摘要：分母全部保留（记录 X/Y 天、达标 X/Y 天），不在这里替用户化简 */}
+      <SummaryStrip
+        recordedDays={`${s.recordedDays}/${s.elapsedDays}`}
+        dailyMean={s.avgKcal == null ? '—' : f0(s.avgKcal)}
+        hitDays={`${s.onTargetDays}/${s.recordedDays}`}
+        coverage={`${Math.round(s.coverage * 100)}%`}
+      />
+
+      {/* 一条结论就够了。正文（verdict.body）留在「理论 vs 实际」折叠里，
+          首屏不再堆第二段解释。 */}
+      <ActionBanner basis="本期结论" text={verdict.headline} tone={bannerTone(verdict.tone)} />
+
       <div className="card">
         <div className="title row">
           <span>{st.kind === 'quarter' ? '每 7 天日均热量' : '每日热量'}</span>
@@ -37,7 +61,7 @@ export function DietStats({ st }: { st: DietStatsResult }) {
         </div>
 
         {bars.every((b) => b.kcal == null) ? (
-          <div className="empty" style={{ padding: '14px 0' }}>这段时间还没有记录</div>
+          <StateBlock kind="empty" message="这段时间还没有记录" />
         ) : (
           <>
             <div className={`chart-bars${dense ? ' dense' : ''}`}>
@@ -94,8 +118,13 @@ export function DietStats({ st }: { st: DietStatsResult }) {
         )}
       </div>
 
-      <div className="card">
-        <div className="title">近 {PERIOD_DAYS[st.kind]} 天概览</div>
+      {/* ── 以下全部沉到折叠层：默认收起，children 常挂载，展开不重算 ── */}
+
+      <FoldSection
+        className="plain"
+        defaultOpen={false}
+        summary={`本期概览 · 记录 ${s.recordedDays}/${s.elapsedDays} 天`}
+      >
         <div className="krow">
           <span className="k">平均每日摄入</span>
           <span className="v">
@@ -120,13 +149,10 @@ export function DietStats({ st }: { st: DietStatsResult }) {
             {s.proteinHitDays}<small>/ {s.recordedDays} 天</small>
           </span>
         </div>
-      </div>
+      </FoldSection>
 
-      <div className="card">
-        <div className="title row">
-          <span>理论 vs 实际</span>
-          <span style={{ fontSize: 'var(--fs-caption)' }}>缺口 ÷ 7700 对照称重</span>
-        </div>
+      <FoldSection className="plain" defaultOpen={false} summary="理论 vs 实际">
+        <div className="hint">缺口 ÷ 7700 对照称重</div>
 
         <div className="tv-row">
           <div className="tv-cell">
@@ -151,13 +177,10 @@ export function DietStats({ st }: { st: DietStatsResult }) {
           <b>{verdict.headline}</b>
           <p>{verdict.body}</p>
         </div>
-      </div>
+      </FoldSection>
 
-      <div className="card">
-        <div className="title row">
-          <span>体重趋势</span>
-          <span style={{ fontSize: 'var(--fs-caption)' }}>细点是称重 · 绿线是 {WEIGHT_MA_DAYS} 日均值</span>
-        </div>
+      <FoldSection className="plain" defaultOpen={false} summary={`体重趋势 · ${WEIGHT_MA_DAYS} 日均`}>
+        <div className="hint">细点是称重 · 绿线是 {WEIGHT_MA_DAYS} 日均值</div>
         <Sparkline points={v.points} target={goal.targetWeightKg} />
         {v.points.length > 0 && (
           <div className="krow" style={{ marginTop: 4 }}>
@@ -168,14 +191,11 @@ export function DietStats({ st }: { st: DietStatsResult }) {
             </span>
           </div>
         )}
-      </div>
+      </FoldSection>
 
       {s.microGaps.length > 0 && (
-        <div className="card">
-          <div className="title row">
-            <span>长期缺口</span>
-            <span style={{ fontSize: 'var(--fs-caption)' }}>日均低于目标 80% 才入榜</span>
-          </div>
+        <FoldSection className="plain" defaultOpen={false} summary={`长期缺口 · ${s.microGaps.length} 项`}>
+          <div className="hint">日均低于目标 80% 才入榜</div>
           {s.microGaps.map((g) => (
             <div className="gaprow" key={g.key}>
               <div className="gap-hd">
@@ -194,12 +214,11 @@ export function DietStats({ st }: { st: DietStatsResult }) {
           <div className="hint" style={{ textAlign: 'left', marginTop: 8 }}>
             微量来自食物库匹配，没匹配上的项不计入，所以这里只会漏报、不会误报。
           </div>
-        </div>
+        </FoldSection>
       )}
 
       {s.weekday && s.weekend && v.weekendDiff != null && Math.abs(v.weekendDiff) >= 150 && (
-        <div className="card">
-          <div className="title">规律</div>
+        <FoldSection className="plain" defaultOpen={false} summary="周末规律">
           <div className="krow">
             <span className="k">工作日日均</span>
             <span className="v">{f0(s.weekday.avgKcal)}<small>kcal · {s.weekday.days} 天</small></span>
@@ -217,7 +236,7 @@ export function DietStats({ st }: { st: DietStatsResult }) {
               这类规律比任何通用建议都有用，处理办法是提前安排，而不是到周末再克制。
             </p>
           </div>
-        </div>
+        </FoldSection>
       )}
 
       <div className="hint">
