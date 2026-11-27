@@ -29,7 +29,10 @@ export function SummaryStrip({
     { label: '记录天数', value: recordedDays },
     { label: '日均热量', value: dailyMean },
     { label: '达标天数', value: hitDays },
-    { label: '覆盖率', value: coverage },
+    // 标签按已批准原型（ui-v3-preview.html:393）用「完整度」。prop 名 coverage 是
+    // Phase 0 接口契约里定下的，不随之改名；core 的「覆盖率」指种子库微量覆盖率，
+    // 是另一个概念，别把它带进统计页文案。
+    { label: '完整度', value: coverage },
   ];
   return (
     <div className={`v3-strip ${className}`.trim()}>
