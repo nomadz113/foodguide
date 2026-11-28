@@ -78,6 +78,12 @@ theme-*.png
 更新说明-*.png
 好好吃饭-*.png
 
+# V3 视觉基线共 12 张 3.2MB，一条命令即可重生成，不入库：
+#   cd app && npx vite preview --port 4178 &  &&  node tools/shoot-v3.mjs
+docs/screenshots/v3/
+# 原型目录里只保留手写的 ui-v3-preview.html；那两张 png 是它的截图
+docs/prototypes/*.png
+
 # ---- 系统与临时 ----
 .DS_Store
 Thumbs.db

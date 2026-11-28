@@ -36,10 +36,11 @@ page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message.slice(0, 200)));
 
 await page.goto(`${BASE}/#/`, { waitUntil: 'networkidle2', timeout: 30000 });
 // 0.9.5 起空库不再自动写默认档案：新 profile 一进来就停在首次引导页，
-// 直接等 .ringwrap 只会静默超时，拍出来的全是引导页。
+// 直接等首页锚点只会静默超时，拍出来的全是引导页。
 // 这里走真 UI 把引导过完（档案也就是截图里要展示的那份：1994-06-15 / 172 / 71.5）。
 await completeOnboarding(page, { wait: sleep });
-await page.waitForSelector('.ringwrap', { timeout: 20000 });
+// V3 起今日页不再画大圆环（`.ringwrap` 与 `ui/Ring.tsx` 已无引用），锚点换成能量卡。
+await page.waitForSelector('.v3-energy', { timeout: 20000 });
 
 const seeded = await page.evaluate(async () => {
   const pad = (n) => String(n).padStart(2, '0');
@@ -205,7 +206,7 @@ const seeded = await page.evaluate(async () => {
 });
 console.log(`已写入 ${seeded.meals} 条餐次、${seeded.weights} 次称重`);
 
-async function shot(name, { hash = '#/', wait = '.ringwrap', scroll = 0, delay = 500 } = {}) {
+async function shot(name, { hash = '#/', wait = '.v3-energy', scroll = 0, delay = 500 } = {}) {
   await page.goto(`${BASE}/${hash}`, { waitUntil: 'networkidle2', timeout: 30000 });
   // 注入数据后必须整页重载：goto 到相同 hash 不会重载文档，页面还停在注入前读到的空 state
   await page.reload({ waitUntil: 'networkidle2', timeout: 30000 });
@@ -222,7 +223,7 @@ async function shot(name, { hash = '#/', wait = '.ringwrap', scroll = 0, delay =
   console.log('OK', name);
 }
 
-// 今日页：顶部圆环 / 中段宏量+钠 / 微量营养素
+// 今日页：顶部能量卡 / 中段宏量 / 微量营养素
 await shot('today-top', { delay: 700 });
 await shot('today-mid', { scroll: 420 });
 await shot('today-micro', { scroll: 900 });
