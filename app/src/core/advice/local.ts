@@ -62,7 +62,7 @@ export function localAdvice(input: AdviceInput): LocalAdvice {
     return {
       tone: 'empty',
       headline: '今天还没记录',
-      body: `目标 ${goal.kcal.toLocaleString()} kcal。记下第一餐，热量环才会动起来；漏记一顿的量，后面的判断就都偏了。`,
+      body: `目标 ${goal.kcal.toLocaleString()} kcal。记下第一餐，能量条才会动起来；漏记一顿的量，后面的判断就都偏了。`,
       plan,
     };
   }
