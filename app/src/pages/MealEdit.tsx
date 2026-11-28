@@ -261,9 +261,7 @@ export function MealEditPage() {
         })}
 
         {draft.items.length === 0 && (
-          <div className="empty">
-            这一餐还没有任何食物。<br />从下面加一项，或者直接删掉这一餐。
-          </div>
+          <StateBlock kind="empty" message="这一餐还没有任何食物。从下面加一项，或者直接删掉这一餐。" />
         )}
 
         <div className="flabel">再加一项</div>

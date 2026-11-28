@@ -22,6 +22,8 @@ import {
 } from '../core/food/miss';
 import { facts, type NutritionFacts } from '../core/nutrition/types';
 import { NumInput } from '../ui/NumInput';
+import { PageHeader } from '../ui/v3/PageHeader';
+import { StateBlock } from '../ui/v3/StateBlock';
 import { roundGrams } from '../core/meal/grams';
 import type { MatchMiss } from '../core/db/types';
 
@@ -98,13 +100,11 @@ export function MissesPage() {
 
   return (
     <>
-      <div className="hdr">
-        <div>
-          <h1>库缺口</h1>
-          <div className="sub">认出来、库里没有的名字 · 点一下就能补</div>
-        </div>
-        <button className="pill" onClick={() => nav('/settings')}>返回</button>
-      </div>
+      <PageHeader
+        title="库缺口"
+        meta="认出来、库里没有的名字 · 点一下就能补"
+        action={<button className="pill" onClick={() => nav('/settings')}>返回</button>}
+      />
 
       <div className="main">
         <div className="seg">
@@ -123,11 +123,14 @@ export function MissesPage() {
         {msg && <div className="hint" style={{ textAlign: 'left', marginTop: 6, color: 'var(--green)' }}>{msg}</div>}
 
         {rows.length === 0 ? (
-          <div className="empty">
-            {tab === 'dismissed' ? '还没有忽略过任何名字。' : '这一类暂时没有缺口。'}
-            <br />
-            {tab !== 'dismissed' && '拍照记录时遇到库里没有的食材，它会自动出现在这里。'}
-          </div>
+          // StateBlock 的 message 是单串、不吃 <br />，原来那两段合成一句。
+          // 「已忽略」不说拍照那半句：这一栏的空白不是缺数据，是用户主动清空的。
+          <StateBlock
+            kind="empty"
+            message={tab === 'dismissed'
+              ? '还没有忽略过任何名字。'
+              : '这一类暂时没有缺口。拍照记录时遇到库里没有的食材，它会自动出现在这里。'}
+          />
         ) : (
           <div className="misslist">
             {rows.map((m) => {
